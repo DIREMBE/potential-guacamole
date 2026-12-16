@@ -108,6 +108,10 @@ td{padding:7px 8px;border-bottom:1px solid var(--s100);vertical-align:middle}
 .zona p{margin:8px 0 0;color:var(--s500);font-size:14px}
 
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.opc-listado{display:flex;gap:10px;align-items:flex-start;margin:-4px 0 16px;padding:10px 13px;
+  border:1px solid var(--s200);border-radius:var(--rl);background:var(--s50,#f7f7f5);font-size:13px;line-height:1.5;cursor:pointer}
+.opc-listado[hidden]{display:none}
+.opc-listado input{margin-top:3px;flex:none}
 .sbox{border:1px solid var(--s200);border-radius:var(--rl);padding:12px 14px;background:#fff}
 .sbox .v{font-family:'Anton',sans-serif;font-size:26px;line-height:1}
 .sbox .l{font-size:12px;color:var(--s500);text-transform:uppercase;letter-spacing:.04em;margin-top:3px}
@@ -124,6 +128,13 @@ td{padding:7px 8px;border-bottom:1px solid var(--s100);vertical-align:middle}
 .grupo-h .t span{font-size:12.5px;color:var(--s500)}
 .grupo-h .marcados{font-size:13px;color:var(--s600);white-space:nowrap}
 .grupo-h .marcados b{color:var(--ok)}
+/* En el celular: el número y el título arriba, lo marcado debajo; el texto a lo ancho. */
+@media (max-width:560px){
+  .grupo-h{flex-wrap:wrap;gap:4px 10px}
+  .grupo-h .n{min-width:0}
+  .grupo-h .t{flex:1 1 calc(100% - 70px);min-width:0}
+  .grupo-h .marcados{margin-left:auto}
+}
 .grupo-b{display:none;padding:0 14px 14px}
 .grupo.on .grupo-b{display:block}
 .acc-grupo{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 0}
@@ -407,6 +418,12 @@ details.plegable[open]>summary{margin-bottom:12px}
     </div>
     <div class="card-b">
       <div class="sum" id="sum"></div>
+      <label class="opc-listado" id="opc-listado" hidden>
+        <input type="checkbox" id="usar-costos">
+        <span>Tomar también el <b>costo</b> y la <b>existencia</b> del archivo.
+          Déjalo sin marcar si el archivo es un conteo a medias: de él solo se toman los
+          <b>códigos de barra</b> y los productos que faltan.</span>
+      </label>
 
       <div class="row" style="margin-bottom:6px">
         <div class="busca">
@@ -924,8 +941,9 @@ details.plegable[open]>summary{margin-bottom:12px}
   var TOPE_FILAS = 200;
   var G = {};          // id de grupo -> { filas, marcados:Set, def, cols, titulo, desc }
 
-  function nuevoGrupo(id, titulo, desc, filas, marcadoPorDefecto, cols){
-    G[id]={ id:id, titulo:titulo, desc:desc, filas:filas, cols:cols,
+  /* opc.soloVer: un grupo para revisar, sin casillas: de él no se aplica nada. */
+  function nuevoGrupo(id, titulo, desc, filas, marcadoPorDefecto, cols, opc){
+    G[id]={ id:id, titulo:titulo, desc:desc, filas:filas, cols:cols, soloVer:!!(opc&&opc.soloVer),
       marcados:new Set(marcadoPorDefecto ? filas.map(function(f){return String(f.__k);}) : []) };
   }
 
@@ -955,19 +973,19 @@ details.plegable[open]>summary{margin-bottom:12px}
     var h=ids.map(function(id){
       var g=G[id], vis=filtradas(g);
       totalVis+=vis.length; totalTodo+=g.filas.length;
-      var abierto = q ? vis.length>0 : (id!=='faltan');
+      var abierto = q ? vis.length>0 : (id!=='faltan' && !g.soloVer);
       var cuerpo = vis.length
-        ? '<div class="acc-grupo">'+
+        ? (g.soloVer ? '' : '<div class="acc-grupo">'+
             '<button class="btn b-gh b-sm" data-todos="si" data-g="'+id+'">Marcar los '+nf(vis.length)+' que se ven</button>'+
             '<button class="btn b-gh b-sm" data-todos="no" data-g="'+id+'">Desmarcar los que se ven</button>'+
-          '</div>'+
-          '<div class="scroll"><table><thead><tr><th style="width:34px"></th>'+
+          '</div>')+
+          '<div class="scroll"><table><thead><tr>'+(g.soloVer?'':'<th style="width:34px"></th>')+
           g.cols.map(function(c){return '<th>'+c[0]+'</th>';}).join('')+
           '</tr></thead><tbody>'+
           vis.slice(0,TOPE_FILAS).map(function(f){
             var k=String(f.__k);
-            return '<tr><td><input type="checkbox" class="ck" data-g="'+id+'" data-k="'+esc(k)+'"'+
-              (g.marcados.has(k)?' checked':'')+'></td>'+
+            return '<tr>'+(g.soloVer?'':'<td><input type="checkbox" class="ck" data-g="'+id+'" data-k="'+esc(k)+'"'+
+              (g.marcados.has(k)?' checked':'')+'></td>')+
               g.cols.map(function(c){return c[1](f);}).join('')+'</tr>';
           }).join('')+
           '</tbody></table></div>'+
@@ -981,7 +999,7 @@ details.plegable[open]>summary{margin-bottom:12px}
       return '<div class="grupo'+(abierto?' on':'')+'" id="g-'+id+'">'+
         '<div class="grupo-h"><span class="n">'+nf(g.filas.length)+'</span>'+
         '<span class="t"><b>'+esc(g.titulo)+'</b><span>'+g.desc+'</span></span>'+
-        '<span class="marcados"><b>'+nf(g.marcados.size)+'</b> marcado(s)'+
+        '<span class="marcados">'+(g.soloVer ? 'solo para revisar' : '<b>'+nf(g.marcados.size)+'</b> marcado(s)')+
           (q&&vis.length!==g.filas.length ? ' · '+nf(vis.length)+' se ven' : '')+'</span>'+
         '<span style="font-size:13px;color:var(--s500)" class="ch">'+(abierto?'ocultar':'ver')+'</span></div>'+
         '<div class="grupo-b">'+cuerpo+'</div></div>';
@@ -1045,7 +1063,7 @@ details.plegable[open]>summary{margin-bottom:12px}
     /* "Ya no vienen en el archivo" se queda fuera a propósito: dar de baja en
        masa por un archivo raro es el error caro de esta pantalla. */
     Object.keys(G).forEach(function(id){
-      if(id==='faltan') return;
+      if(id==='faltan' || G[id].soloVer) return;
       filtradas(G[id]).forEach(function(f){ G[id].marcados.add(String(f.__k)); });
     });
     pintarGrupos();
@@ -1060,6 +1078,7 @@ details.plegable[open]>summary{margin-bottom:12px}
   /* ---------------------------- el reporte ---------------------------- */
   function pintarReporte(a){
     G={};
+    $('opc-listado').hidden=true;
     $('p2-sub').textContent=nf(a.total)+' filas leídas · nada se aplica hasta que pulses Aplicar';
     var cruces=a.cruces||[];
     $('sum').innerHTML=
@@ -1102,11 +1121,15 @@ details.plegable[open]>summary{margin-bottom:12px}
           return '<td class="'+cls+'">'+sig+' '+(Number(r.actual)>0?Math.abs(d).toFixed(1)+'%':'—')+'</td>';}]
       ]);
 
+    var conProv=a.nuevos.filter(function(r){ return r.provisional; }).length;
     if(a.nuevos.length) nuevoGrupo('nuevos','Productos nuevos',
-      'No estaban en el inventario. Se dan de alta solo si los marcas.',
+      'No estaban en el inventario. Se dan de alta solo si los marcas.'+
+      (conProv ? ' <b>'+nf(conProv)+'</b> ya estaban creados aquí con número provisional (M-…): '+
+        'al aplicar se unen a su ITEM, con su foto, su precio y su código.' : ''),
       a.nuevos, true, [
         ['ITEM', function(r){return '<td class="mono">'+esc(r.item)+'</td>';}],
-        ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
+        ['Producto', function(r){return '<td>'+esc(r.nombre)+
+          (r.provisional?'<div style="font-size:12px;color:var(--s500)">Se une a <span class="mono">'+esc(r.provisional)+'</span> · '+esc(r.provisionalNombre||'')+'</div>':'')+'</td>';}],
         ['Categoría', function(r){return '<td>'+esc(r.categoria||'')+'</td>';}],
         ['Precio', function(r){return '<td class="mono">'+money(r.precio)+'</td>';}],
         ['Existencia', function(r){return '<td class="mono">'+nf(r.existencia)+'</td>';}]
@@ -1131,13 +1154,24 @@ details.plegable[open]>summary{margin-bottom:12px}
   function pintarConteo(a){
     G={}; ELEGIDO={};
     var par=a.parecidos||[];
-    $('p2-sub').textContent=nf(a.filas)+' filas leídas · códigos de barra y costos';
+    /* De lo que casa seguro, solo se enseña lo que cambia algo: al que le
+       falta el código, y aparte al que tiene OTRO (cambiarlo es más serio:
+       la viñeta impresa lleva el de antes). El resto ya estaba igual. */
+    var falta=a.conCodigo.filter(function(r){ return r.cambia && !r.codigoActual; });
+    var otro=a.conCodigo.filter(function(r){ return r.cambia && r.codigoActual; });
+    var iguales=a.conCodigo.length-falta.length-otro.length;
+    var revisar=(a.ignoradas||[]).length+(a.codigosRaros||[]).length+(a.repetidos||[]).length+(a.otroNombre||[]).length;
+    $('p2-sub').textContent=nf(a.filas)+' productos en el listado · códigos de barra';
     $('sum').innerHTML=
-      caja(nf(a.conCodigo.length),'Casan con un producto','o') +
+      caja(nf(falta.length),'Les falta el código: se les pone', falta.length?'o':'') +
+      (otro.length ? caja(nf(otro.length),'Tienen otro código','w') : '') +
       (par.length ? caja(nf(par.length),'Parecidos: confirmar','w') : '') +
       caja(nf(a.ambiguos.length),'Dudosos: elegir', a.ambiguos.length?'w':'') +
       caja(nf(a.nuevos.length),'No están en el inventario', a.nuevos.length?'n':'') +
-      caja(nf(a.sinCodigo||0),'Sin código','');
+      caja(nf(iguales),'Ya estaban bien','') +
+      (revisar ? caja(nf(revisar),'Para revisar (no se toca)','') : '');
+    $('opc-listado').hidden=false;
+    $('usar-costos').checked=false;
 
     a.conCodigo.forEach(function(r){ r.__k=r.item; });
     a.nuevos.forEach(function(r,i){ r.__k=r.codigo+'|'+r.nombre; r.__i=i; });
@@ -1148,15 +1182,19 @@ details.plegable[open]>summary{margin-bottom:12px}
        mucho: se propone. Así el código va al producto que ya tienes y no a
        uno repetido. Los de 90 % o más salen marcados. */
     if(par.length) nuevoGrupo('parecidos','Parecidos: ¿son el mismo producto?',
-      'El nombre no es igual, pero se parece mucho a uno que ya tienes. Si es el mismo, se le pone el código y el costo '+
-      '(no se crea otro). Desmarca los que no sean.',
+      'El nombre no es igual, pero se parece mucho a uno que ya tienes. Si es el mismo, se le pone el código '+
+      '(no se crea otro). Salen marcados los de 90 % o más que no tenían código; si ya tenía uno, '+
+      'cambiarlo es decisión tuya.',
       par, false, [
-        ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
+        ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+
+          (r.codigoActual && r.codigoActual!==r.codigo ? '<div style="font-size:12px;color:var(--s500)">antes '+esc(r.codigoActual)+'</div>' : '')+'</td>';}],
         ['En el listado', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
         ['En el inventario', function(r){return '<td><span class="mono">'+esc(r.item)+'</span> · '+esc(r.nombreActual)+'</td>';}],
         ['Parecido', function(r){return '<td class="mono">'+r.parecido+'%</td>';}]
       ]);
-    if(G.parecidos) par.forEach(function(r){ if(r.parecido>=90) G.parecidos.marcados.add(String(r.__k)); });
+    if(G.parecidos) par.forEach(function(r){
+      if(r.parecido>=90 && (!r.codigoActual || r.codigoActual===r.codigo)) G.parecidos.marcados.add(String(r.__k));
+    });
 
     /* Varios posibles: se elige cuál es (o que es nuevo). */
     if(a.ambiguos.length) nuevoGrupo('dudosos','Dudosos: elige cuál es',
@@ -1173,24 +1211,64 @@ details.plegable[open]>summary{margin-bottom:12px}
         }]
       ]);
 
-    if(a.conCodigo.length) nuevoGrupo('codigos','Códigos de barra y costos',
-      'Se le ponen el código y el costo a productos que ya tienes.',
-      a.conCodigo, true, [
+    if(falta.length) nuevoGrupo('codigos','Les falta el código de barras',
+      'Productos que ya tienes, sin código: se les pone el del listado. Ninguno se crea ni se renombra.',
+      falta, true, [
         ['ITEM', function(r){return '<td class="mono">'+esc(r.item)+'</td>';}],
-        ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
-        ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
-        ['Costo', function(r){return '<td class="mono">'+money(r.costo)+'</td>';}]
+        ['En el inventario', function(r){return '<td>'+esc(r.nombreActual||r.nombre)+'</td>';}],
+        ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}]
+      ]);
+
+    if(otro.length) nuevoGrupo('cambiacod','Tienen otro código en el inventario',
+      'El mismo producto, pero el listado trae otro código. Marca los que quieras cambiar: '+
+      'la viñeta que ya está impresa lleva el de antes.',
+      otro, false, [
+        ['ITEM', function(r){return '<td class="mono">'+esc(r.item)+'</td>';}],
+        ['En el inventario', function(r){return '<td>'+esc(r.nombreActual||r.nombre)+'</td>';}],
+        ['Antes', function(r){return '<td class="mono">'+esc(r.codigoActual||'')+'</td>';}],
+        ['En el listado', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}]
       ]);
 
     if(a.nuevos.length) nuevoGrupo('cnuevos','No están en el inventario',
-      'Se dan de alta sin precio de venta: quedan como «Consultar precio» hasta que se lo pongas.',
+      'Si vienen en el <b>reporte de inventario de FelTec</b>, mejor que entren por ahí: llegan con su ITEM. '+
+      'Los que marques aquí se crean con un número provisional (M-…), sin precio de venta y con existencia 0; '+
+      'cuando el reporte de FelTec los traiga, se unen solos a su ITEM.',
       a.nuevos, false, [
         ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
         ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
-        ['Categoría', function(r){return '<td>'+esc(r.categoria||'')+'</td>';}],
-        ['Costo', function(r){return '<td class="mono">'+money(r.costo)+'</td>';}],
-        ['Stock', function(r){return '<td class="mono">'+nf(r.stock)+'</td>';}]
+        ['Categoría', function(r){return '<td>'+esc(r.categoria||'')+'</td>';}]
       ]);
+
+    /* Lo raro del archivo: se enseña para revisarlo, y no se aplica. */
+    var keyFila=function(r){ r.__k='f'+(r.fila||'')+'|'+(r.codigo||'')+'|'+(r.nombre||''); };
+    var colFila=['Fila', function(r){return '<td class="mono">'+esc(r.fila||'')+'</td>';}];
+    (a.otroNombre||[]).forEach(keyFila); (a.repetidos||[]).forEach(keyFila);
+    (a.codigosRaros||[]).forEach(keyFila); (a.ignoradas||[]).forEach(keyFila);
+    if((a.otroNombre||[]).length) nuevoGrupo('otronombre','Su código ya es de otro producto',
+      'En el inventario ese código lo tiene un producto con otro nombre. No se toca nada: revisa cuál está bien.',
+      a.otroNombre, false, [colFila,
+        ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
+        ['En el listado', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
+        ['En el inventario', function(r){return '<td><span class="mono">'+esc(r.item)+'</span> · '+esc(r.nombreActual||'')+'</td>';}]
+      ], {soloVer:true});
+    if((a.repetidos||[]).length) nuevoGrupo('repetidos','Código repetido en el listado',
+      'El mismo código en dos productos distintos del archivo (o dos códigos para el mismo producto): '+
+      'no se sabe cuál es el bueno, así que no se usa.',
+      a.repetidos, false, [colFila,
+        ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
+        ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}]
+      ], {soloVer:true});
+    if((a.codigosRaros||[]).length) nuevoGrupo('raros','La casilla del código no trae un código',
+      'Trae una fecha, un nombre… El producto se buscó por su nombre; el código hay que corregirlo en el archivo.',
+      a.codigosRaros, false, [colFila,
+        ['En la casilla', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
+        ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}]
+      ], {soloVer:true});
+    if((a.ignoradas||[]).length) nuevoGrupo('ignoradas','Filas que no son productos',
+      'Sin número ni código (el resumen del final, totales…): se saltan.',
+      a.ignoradas, false, [colFila,
+        ['Dice', function(r){return '<td>'+esc(r.nombre)+'</td>';}]
+      ], {soloVer:true});
 
     abrirPaso2();
   }
@@ -1204,6 +1282,7 @@ details.plegable[open]>summary{margin-bottom:12px}
 
   function cerrarPaso2(){
     analisis=null; G={};
+    $('opc-listado').hidden=true;
     paso('paso1','activo'); paso('paso2','apagado');
     $('grupos').innerHTML=''; $('sum').innerHTML='';
     $('p1-estado').textContent=''; $('p2-estado').textContent='';
@@ -1224,6 +1303,8 @@ details.plegable[open]>summary{margin-bottom:12px}
       }).then(function(r){
         var cr=(r.cruces||[]).length;
         return 'Listo: '+nf(r.actualizados)+' precio(s), '+nf(r.agregados)+' alta(s)'+
+               (r.vinculados?', '+nf(r.vinculados)+' provisional(es) unido(s) a su ITEM de FelTec':'')+
+               (r.noVinculados?' ('+nf(r.noVinculados)+' no se pudieron unir: vincúlalos en Reparar productos cruzados)':'')+
                (r.altasSinPrecio?' ('+nf(r.altasSinPrecio)+' sin precio: quedan de baja hasta que les pongas precio; están en Ajustar → «Dados de baja»)':'')+
                (r.quitados?', '+nf(r.quitados)+' baja(s)':'')+'.'+
                (cr?' '+nf(cr)+' producto(s) con el ITEM cruzado no se tocaron: revísalos en Reparar productos cruzados.':'');
@@ -1232,12 +1313,14 @@ details.plegable[open]>summary{margin-bottom:12px}
       var ok=new Set(lista('cnuevos'));
       var elegidos={};
       lista('dudosos').forEach(function(k){ elegidos[k]=ELEGIDO[k]; });
+      var usarCostos=$('usar-costos').checked;
       p=Inventario.aplicarConteo(analisis,{
         codigos:true, altaNuevos:ok.size>0, nuevosSeleccionados:ok,
-        parecidosOk:lista('parecidos'), elegidos:elegidos
+        codigosOk:lista('codigos').concat(lista('cambiacod')),
+        parecidosOk:lista('parecidos'), elegidos:elegidos, usarCostos:usarCostos
       }).then(function(r){
-        return 'Listo: '+nf(r.codigos)+' código(s) de barra, '+nf(r.costos)+' costo(s)'+
-               (r.altas?' y '+nf(r.altas)+' alta(s) (sin precio de venta: búscalas en Ajustar → «Con existencia y sin precio»)':'')+'.'+
+        return 'Listo: '+nf(r.codigos)+' código(s) de barra'+(usarCostos?', '+nf(r.costos)+' costo(s)':'')+
+               (r.altas?' y '+nf(r.altas)+' alta(s) con número provisional (sin precio de venta: búscalas en Ajustar)':'')+'.'+
                (r.conflictos?' '+nf(r.conflictos)+' código(s) ya los tenía otro producto y no se repitieron.':'');
       });
     }

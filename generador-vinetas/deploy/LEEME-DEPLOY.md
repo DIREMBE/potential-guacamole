@@ -107,6 +107,25 @@ la carpeta `deploy`: no se sube).
   producto que ya existe aunque esté escrito un poco distinto (se confirma), los
   dudosos se eligen, y solo lo nuevo se crea. Un código no se repite en dos
   productos.
+- **El listado del conteo anual (INVENTARIO_2026.xlsx) se usa solo como lista.**
+  De ese archivo se toman los **códigos de barra** y los **productos que faltan**:
+  el costo y el stock son del día que se sacó y, a medio contar, no valen, así
+  que no se tocan (hay una casilla para tomarlos si algún día el archivo sí es
+  confiable). Al cargarlo:
+  - Se pone solo el código a los productos que **no tenían** (vienen marcados).
+  - Los que ya tenían **otro** código, los parecidos que ya tenían código y los
+    dudosos **no vienen marcados**: cambiar un código es decisión tuya (la
+    viñeta impresa lleva el de antes).
+  - El **resumen del final** (MARIO 3060, ARTICULOS CONTADOS…), las **fechas o
+    nombres escritos en la casilla del código** y los **códigos repetidos** en
+    el archivo salen aparte, «solo para revisar»: no se aplica nada de ahí.
+  - Los que **no están** en el inventario no vienen marcados. Lo mejor es que
+    entren con el reporte de inventario de FelTec (llegan con su ITEM). Si los
+    creas desde el listado, quedan con número provisional (M-…), sin precio y
+    con existencia 0, y **cuando el reporte de FelTec los traiga se unen solos a
+    su ITEM**, con su foto, su precio y su código (el provisional queda de baja
+    como «vinculado»).
+  - Nunca cambia nombres, precios, existencias ni costos.
 - **Altas desde el Excel:** el aviso dice cuántas quedaron sin precio (de baja) y
   dónde buscarlas.
 - **Fotos:** se retiró «recuperar fotos varadas» (volvía a subir fotos viejas a
@@ -487,7 +506,8 @@ cuántos con existencia esperando precio, cuántos dados de baja y cuántos
 cambios quedan sin publicar. Sin cargar nada.
 
 **Paso 1 · Cargar.** Sueltas el archivo. Reconoce solo si es el reporte de
-FelTec o la hoja de conteo. Nada se aplica todavía.
+FelTec (trae ITEM y C. VENTA) o un listado / la hoja de conteo (trae código de
+barras). Nada se aplica todavía.
 
 ### Primero: ¿qué vas a hacer?
 

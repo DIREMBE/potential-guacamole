@@ -429,8 +429,32 @@ window.Inventario = (function () {
         });
       } else iguales.push(f.item);
     }
+    /* Lo que se creó aquí con número provisional (M-…, por ejemplo desde un
+       listado) y ahora llega de FelTec con su ITEM: se une a él, para no
+       tener el producto dos veces. Se reconoce por el código de barras o,
+       si el reporte no lo trae, por el nombre. */
+    const provisionales = productos.filter((p) => esProvisional(p.item) && p.bajaMotivo !== 'vinculado');
+    if (provisionales.length && nuevos.length) {
+      const provPorBase = new Map();
+      for (const p of provisionales) {
+        const b = _base(p.nombre);
+        if (!provPorBase.has(b)) provPorBase.set(b, []);
+        provPorBase.get(b).push(p);
+      }
+      const usados = new Set();
+      for (const f of nuevos) {
+        let p = f.codigo ? byCodigo.get(normCod(f.codigo)) : null;
+        if (p && (!esProvisional(p.item) || p.bajaMotivo === 'vinculado')) p = null;
+        if (!p) { const l = provPorBase.get(_base(f.nombre)) || []; if (l.length === 1) p = l[0]; }
+        if (p && !usados.has(String(p.item))) {
+          usados.add(String(p.item));
+          f.provisional = String(p.item);
+          f.provisionalNombre = p.nombre;
+        }
+      }
+    }
     // Productos que están en el sistema pero ya no vienen en el archivo
-    const faltantes = productos.filter((p) => !enArchivo.has(String(p.item)))
+    const faltantes = productos.filter((p) => !enArchivo.has(String(p.item)) && !esProvisional(p.item))
       .map((p) => ({ item: p.item, nombre: p.nombre, precio: numOf(p.precio) }));
 
     return { filas, nuevos, precios, faltantes, cruces, sinCambio: iguales.length, total: filas.length };
@@ -521,17 +545,23 @@ window.Inventario = (function () {
       }
       st.put(actualizado);
     }
-    for (const f of analisis.nuevos) {
-      if (!okNuevo.has(f.item)) continue;
+    const fichaNueva = (f) => {
       /* Sin precio no se puede vender: entra de baja hasta que lo tenga,
          igual que en la carga completa. */
       const conPrecio = numOf(f.precio) > 0;
-      st.put({
+      return {
         item: f.item, nombre: f.nombre, categoria: f.categoria, unidad: f.unidad,
         existencia: f.existencia, precio: f.precio, codigo: f.codigo || '', destacado: false,
         activo: conPrecio, bajaMotivo: conPrecio ? '' : 'sin-precio',
         tocadoEn: Date.now(),
-      });
+      };
+    };
+    const aVincular = [];
+    for (const f of analisis.nuevos) {
+      if (!okNuevo.has(f.item)) continue;
+      /* Ya está creado aquí con número provisional: se une más abajo. */
+      if (f.provisional && byItem.get(f.provisional) && !byItem.has(f.item)) { aVincular.push(f); continue; }
+      st.put(fichaNueva(f));
       agregados++;
     }
     await txDone(st.transaction);
@@ -546,6 +576,36 @@ window.Inventario = (function () {
     await saveMeta();
     await loadAll();
     emitir('import');
+
+    /* Los provisionales que FelTec ya trae con su ITEM: foto, precio, código
+       y ficha pasan a ese ITEM, y el provisional queda de baja («vinculado»).
+       Si no se puede (sin conexión para mover la foto…), se da de alta como
+       siempre y se puede vincular luego en «Reparar productos cruzados». */
+    let vinculados = 0;
+    const noVinculados = [];
+    for (const f of aVincular) {
+      try {
+        await moverProducto(f.provisional, { a: f.item, retirar: true, filaDestino: f });
+        const d = byItem.get(String(f.item));
+        /* Si nadie le había puesto precio y FelTec trae uno, vale el de FelTec. */
+        if (d && !(numOf(d.precio) > 0) && numOf(f.precio) > 0) {
+          d.precio = numOf(f.precio);
+          if (d.bajaMotivo === 'sin-precio') { d.activo = true; d.bajaMotivo = ''; }
+          const st2 = store(COLS.productos, 'readwrite'); st2.put(d); await txDone(st2.transaction);
+          _empujar([_fichaPublica(d)]);
+        }
+        vinculados++;
+        okNuevo.delete(f.item);        // ya se compartió al moverlo
+      } catch (e) {
+        noVinculados.push(f);
+      }
+    }
+    if (noVinculados.length) {
+      const st3 = store(COLS.productos, 'readwrite');
+      for (const f of noVinculados) { st3.put(fichaNueva(f)); agregados++; }
+      await txDone(st3.transaction);
+      await loadAll();
+    }
 
     /* Lo que el empleado revisó y aceptó se comparte con los demás equipos.
        Si fueran miles (el Excel mensual completo), no: ese es el momento de
@@ -579,7 +639,8 @@ window.Inventario = (function () {
 
     let altasSinPrecio = 0;
     for (const f of analisis.nuevos) if (okNuevo.has(f.item) && !(numOf(f.precio) > 0)) altasSinPrecio++;
-    return { actualizados, agregados, quitados, cruces, altasSinPrecio,
+    return { actualizados, agregados, quitados, cruces, altasSinPrecio, vinculados,
+             noVinculados: noVinculados.length,
              compartidos: paraCompartir.length <= INV_MAX_DE_GOLPE ? paraCompartir.length : 0 };
   }
 
@@ -970,16 +1031,28 @@ window.Inventario = (function () {
       item: busca(cab, ['ITEM', 'COD. ITEM', 'CODIGO ITEM', 'CODIGO FELTEC']),
       marca: busca(cab, ['MARCA']),
       categoria: busca(cab, ['CATEGORIA', 'LINEA', 'FAMILIA']),
+      /* El «#» de cada producto. La hoja del conteo anual trae abajo un
+         resumen (MARIO 3060, ARTICULOS CONTADOS…) sin número ni código: no
+         son productos. */
+      num: busca(cab, ['#', 'N°', 'NO.', 'NUM', 'NUMERO']),
     };
     if (col.item === col.codigo) col.item = -1;
     if (col.nombre < 0) throw new Error('No se encontró la columna PRODUCTO en la hoja de conteo.');
+    /* Con ITEM y precio de venta es el reporte de inventario de FelTec
+       (aunque traiga código de barras): va por su camino. */
+    if (col.item >= 0 && busca(cab, ['C. VENTA', 'PRECIO VENTA', 'P. VENTA', 'PVP']) >= 0) {
+      throw new Error('Es el reporte de inventario de FelTec, no un listado.');
+    }
 
     // índices de los productos que ya tenemos
-    const porBase = new Map(), porModelo = new Map();
+    const porBase = new Map(), porModelo = new Map(), porNombre = new Map();
+    const poner = (m, b, p) => { if (!b) return; if (!m.has(b)) m.set(b, []); m.get(b).push(p); };
     for (const p of productos) {
-      const b = _base(p.nombre);
-      if (!porBase.has(b)) porBase.set(b, []);
-      porBase.get(b).push(p);
+      poner(porBase, _base(p.nombre), p);
+      /* También el nombre entero, que manda: «FILTRO DE AGUA 1/2 (SOLO
+         REPUESTO)» es así en el inventario, y en el listado viene con la
+         marca detrás; sin esto se confundía con «FILTRO DE AGUA 1/2». */
+      poner(porNombre, _sinAcentos(p.nombre).toUpperCase().replace(/\s+/g, ' ').trim(), p);
       for (const m of _modelos(p.nombre)) {
         if (!porModelo.has(m)) porModelo.set(m, []);
         porModelo.get(m).push(p);
@@ -1013,20 +1086,34 @@ window.Inventario = (function () {
     };
 
     const res = { conCodigo: [], parecidos: [], nuevos: [], ambiguos: [], sinCodigo: 0, filas: 0, categoria: '',
-                  yaTenian: 0, columnas: Object.keys(col).filter((k) => col[k] >= 0) };
+                  yaTenian: 0, columnas: Object.keys(col).filter((k) => col[k] >= 0),
+                  /* Solo para revisar: no se aplica nada de esto. */
+                  ignoradas: [], codigosRaros: [], repetidos: [], otroNombre: [], duplicadas: 0 };
+
+    /* Un código de barras es de cifras (a lo sumo con letras, punto o
+       guion): nunca una fecha ni un nombre. En la hoja del conteo hay
+       celdas de código con la fecha del conteo o el nombre de quien contó. */
+    const codigoRaro = (c) => !!c && (/^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}$/.test(c) || !/\d{3}/.test(c) || /\s/.test(c));
+
+    /* 1) Las filas de producto, limpias. */
+    const regs = [];
     let categoria = '';
     for (let i = iCab + 1; i < filas.length; i++) {
       const f = filas[i] || [];
-      const codigo = String(f[col.codigo] == null ? '' : f[col.codigo]).trim();
+      let codigo = String(f[col.codigo] == null ? '' : f[col.codigo]).trim();
       const nombre = String(f[col.nombre] == null ? '' : f[col.nombre]).trim();
       const primera = String(f[0] == null ? '' : f[0]).trim();
       // fila de categoría: solo trae la primera celda
       if (primera && !codigo && !nombre) { categoria = primera; continue; }
       if (!nombre) continue;
+      const numero = col.num >= 0 ? f[col.num] : 1;
+      const sinNumero = col.num >= 0 && (numero == null || String(numero).trim() === '' || !isFinite(Number(numero)));
+      if (sinNumero && !codigo) { res.ignoradas.push({ fila: i + 1, nombre: nombre }); continue; }
       res.filas++;
+      if (codigoRaro(codigo)) { res.codigosRaros.push({ fila: i + 1, codigo: codigo, nombre: nombre }); codigo = ''; }
       if (!codigo) res.sinCodigo++;
-
-      const reg = {
+      regs.push({
+        fila: i + 1,
         codigo: codigo,
         nombre: nombre,
         base: _base(nombre),
@@ -1035,17 +1122,52 @@ window.Inventario = (function () {
         unidad: col.unidad >= 0 ? String(f[col.unidad] || '').trim() : '',
         costo: col.costo >= 0 ? numOf(f[col.costo]) : 0,
         stock: col.stock >= 0 ? numOf(f[col.stock]) : 0,
-      };
+      });
+    }
+
+    /* 2) Un mismo código en dos productos distintos del archivo: no se sabe
+       de cuál es, así que no se usa para ninguno (van por el nombre). La
+       misma fila repetida se cuenta una vez. */
+    const porCodArchivo = new Map();
+    for (const r of regs) if (r.codigo) {
+      if (!porCodArchivo.has(r.codigo)) porCodArchivo.set(r.codigo, []);
+      porCodArchivo.get(r.codigo).push(r);
+    }
+    const vistasFila = new Set();
+    const limpias = [];
+    for (const r of regs) {
+      const clave = r.codigo + '|' + r.base;
+      if (vistasFila.has(clave)) { res.duplicadas++; continue; }
+      vistasFila.add(clave);
+      const mismos = r.codigo ? porCodArchivo.get(r.codigo) : null;
+      if (mismos && new Set(mismos.map((x) => x.base)).size > 1) {
+        res.repetidos.push({ fila: r.fila, codigo: r.codigo, nombre: r.nombre });
+        r.codigoRepetido = r.codigo;
+        r.codigo = '';
+      }
+      limpias.push(r);
+    }
+
+    for (const reg of limpias) {
+      const codigo = reg.codigo, nombre = reg.nombre;
       reg.k = reg.codigo + '|' + reg.nombre;
 
       /* 1) Por ITEM, si el listado lo trae. 2) Por el código de barras: si ya
          lo tiene un producto, ese es (no se toca). */
-      const itemListado = col.item >= 0 ? String(f[col.item] == null ? '' : f[col.item]).trim() : '';
+      const itemListado = col.item >= 0 ? String((filas[reg.fila - 1] || [])[col.item] == null ? '' : filas[reg.fila - 1][col.item]).trim() : '';
       const porItemListado = itemListado ? byItem.get(itemListado) : null;
       const porCodigoYa = codigo ? byCodigo.get(normCod(codigo)) : null;
+      /* El código del listado ya lo tiene un producto, pero es OTRO (otro
+         nombre del todo): no se toca nada, solo se enseña para revisar. */
+      if (porCodigoYa && !porItemListado && esOtroProducto(reg.base, _base(porCodigoYa.nombre))) {
+        reg.item = porCodigoYa.item;
+        reg.nombreActual = porCodigoYa.nombre;
+        res.otroNombre.push(reg);
+        continue;
+      }
       let cand = porItemListado ? [porItemListado]
                : porCodigoYa ? [porCodigoYa]
-               : (porBase.get(reg.base) || []);
+               : (porNombre.get(reg.base) || porBase.get(reg.base) || []);
       if (porCodigoYa && !porItemListado) res.yaTenian++;
       if (cand.length > 1) {
         const cerca = cand.filter((p) => reg.costo > 0 && Math.abs(numOf(p.costo) - reg.costo) < 0.02);
@@ -1092,6 +1214,17 @@ window.Inventario = (function () {
         }
       }
     }
+    /* El mismo producto dos veces en el listado, con códigos distintos: el
+       código se le pone una vez (el de la primera fila) y lo otro se enseña. */
+    const yaCon = new Map();
+    for (const r of res.conCodigo) {
+      if (!r.cambia) continue;
+      const k = String(r.item);
+      if (yaCon.has(k) && yaCon.get(k) !== r.codigo) {
+        r.cambia = false;
+        res.repetidos.push({ fila: r.fila, codigo: r.codigo, nombre: r.nombre, mismoProducto: r.item });
+      } else yaCon.set(k, r.codigo);
+    }
     return res;
   }
 
@@ -1102,9 +1235,18 @@ window.Inventario = (function () {
     const ponerCodigos = opciones.codigos !== false;
     const altaNuevos = !!opciones.altaNuevos;
     const nuevosOk = opciones.nuevosSeleccionados || null;   // Set de códigos
+    /* Del listado se toma LA LISTA: códigos y nombres. El costo y la
+       existencia solo si se pide: en la hoja del conteo anual son los del día
+       que se sacó, y a medio contar no valen. */
+    const usarCostos = !!opciones.usarCostos;
+    /* De lo que casa seguro, a qué productos se les pone el código (lo que
+       quedó marcado en la revisión). Sin la lista, a todos. */
+    const codigosOk = opciones.codigosOk ? new Set(opciones.codigosOk.map(String)) : null;
 
     let codigos = 0, costos = 0, altas = 0, conflictos = 0;
     const nuevosCodigos = [];        // lo que vale la pena compartir
+    const puestos = new Set();       // a quién ya se le puso código en esta vuelta
+    await _respaldoLocal('antes de aplicar el listado');
     const st = store(COLS.productos, 'readwrite');
 
     /* Lo que se va a casar: lo seguro, los parecidos que se confirmaron y
@@ -1112,7 +1254,8 @@ window.Inventario = (function () {
        elegirse como «nuevo»: va con los nuevos. */
     const okParecidos = new Set((opciones.parecidosOk || []).map(String));
     const elegidos = opciones.elegidos || {};
-    const casar = (analisis.conCodigo || []).slice();
+    const casar = (analisis.conCodigo || []).map((r) =>
+      (!r.cambia || (codigosOk && !codigosOk.has(String(r.item)))) ? Object.assign({}, r, { sinCodigo: true }) : r);
     for (const r of (analisis.parecidos || [])) if (okParecidos.has(r.k || (r.codigo + '|' + r.nombre))) casar.push(r);
     const nuevosElegidos = [];
     for (const r of (analisis.ambiguos || [])) {
@@ -1133,15 +1276,18 @@ window.Inventario = (function () {
         if (!p) continue;
         let toco = false;
         const dueno = r.codigo ? duenoCodigo.get(normCod(r.codigo)) : null;
-        if (r.codigo && p.codigo !== r.codigo && dueno && dueno !== String(p.item)) {
+        if (r.sinCodigo || !r.codigo || p.codigo === r.codigo) {
+          /* nada que cambiar en el código */
+        } else if ((dueno && dueno !== String(p.item)) || puestos.has(String(p.item))) {
           conflictos++;
-        } else if (r.codigo && p.codigo !== r.codigo) {
+        } else {
           if (p.codigo) duenoCodigo.delete(normCod(p.codigo));
           p.codigo = r.codigo; codigos++; toco = true;
+          puestos.add(String(p.item));
           duenoCodigo.set(normCod(r.codigo), String(p.item));
           nuevosCodigos.push({ item: p.item, codigo: r.codigo });
         }
-        if (r.costo > 0 && numOf(p.costo) !== r.costo) { p.costo = r.costo; costos++; toco = true; }
+        if (usarCostos && r.costo > 0 && numOf(p.costo) !== r.costo) { p.costo = r.costo; costos++; toco = true; }
         if (r.marca && !p.marca) { p.marca = r.marca; toco = true; }
         if (toco) st.put(p);
       }
@@ -1158,10 +1304,13 @@ window.Inventario = (function () {
         if (r.codigo) duenoCodigo.set(normCod(r.codigo), 'nuevo');
         const item = _itemProvisional();
         byItem.set(item, { item });          // reservado, para que el siguiente no lo repita
+        /* La marca va aparte, como en lo demás: «TUBO X (TRUPER )» queda
+           «TUBO X», marca TRUPER (así lo nombra también el reporte de FelTec). */
+        const nomSinMarca = String(r.nombre).replace(/\s*\([^)]*\)\s*$/, '').trim() || r.nombre;
         st.put({
-          item, nombre: r.nombre, categoria: r.categoria,
-          unidad: r.unidad || 'Unidad', existencia: r.stock, precio: 0,
-          costo: r.costo, marca: r.marca, codigo: r.codigo,
+          item, nombre: nomSinMarca, categoria: r.categoria,
+          unidad: r.unidad || 'Unidad', existencia: usarCostos ? r.stock : 0, precio: 0,
+          costo: usarCostos ? r.costo : 0, marca: r.marca, codigo: r.codigo,
           destacado: false, activo: true, tocadoEn: Date.now(), origen: 'panel',
         });
         altas++;
