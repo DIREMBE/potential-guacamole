@@ -40,6 +40,14 @@
   force = true
 
 # Las páginas internas no deben quedar en Google ni en cachés públicas.
+# El listado del conteo anual (solo productos y códigos de barra: sin costos,
+# existencias ni nombres del personal). Lo usa el panel; no es para Google.
+[[headers]]
+  for = "/listado-inventario.json"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+    Cache-Control = "no-cache"
+
 [[headers]]
   for = "/panel-inventario.html"
   [headers.values]

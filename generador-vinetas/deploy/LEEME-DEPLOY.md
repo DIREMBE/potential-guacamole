@@ -54,6 +54,10 @@ catalogo-data.json       NUEVO · Lo que baja el CLIENTE: solo los productos que
                          puede ver y solo los datos que se le enseñan (1 MB).
 inventario-data.json     La base del panel: los 11.267 productos, incluidos los
                          dados de baja. No lleva costos de compra.
+listado-inventario.json  NUEVO · El listado del conteo anual (INVENTARIO 2026):
+                         solo número, código de barras, producto, presentación
+                         y categoría. Lo revisa el panel («Listado de
+                         inventario del sitio»). Sin costos ni personal.
 showcase-data.json       NUEVO · los 15 productos del inicio (archivo pequeño).
 showcase-embed.html      NUEVO · el carrusel del inicio (se muestra dentro del
                          home en un marco aislado; no tocar).
@@ -126,6 +130,23 @@ la carpeta `deploy`: no se sube).
     su ITEM**, con su foto, su precio y su código (el provisional queda de baja
     como «vinculado»).
   - Nunca cambia nombres, precios, existencias ni costos.
+- **El listado del conteo anual ya vive en el sitio** (`listado-inventario.json`).
+  No hay que subir el Excel: en «Actualizar con un archivo» está el recuadro azul
+  **«Listado de inventario del sitio» → «Revisar contra el inventario»**. Sale la
+  misma revisión de arriba y, además, el grupo **«Están en el inventario, pero no
+  en el listado»**:
+  - Nada viene marcado. Marca los que quieras **crear** («No están en el
+    inventario») y los que quieras **dar de baja** («…no en el listado»), y
+    pulsa *Aplicar lo marcado* y después **Guardar**.
+  - Dar de baja **no borra**: el producto deja de verse en el catálogo, conserva
+    foto, código, precio e historial, y se reactiva en Productos → «Dados de
+    baja». El reporte de FelTec no lo vuelve a activar solo.
+  - El archivo publicado lleva **solo** número, código de barras, producto,
+    presentación y categoría: ni costo, ni stock, ni quién contó o revisó.
+  - Si el conteo no se terminó, puede faltar en el listado algo que sí tienes:
+    revisa antes de dar de baja.
+  - Para cambiar el listado (otro conteo, uno corregido), se regenera ese archivo
+    desde el Excel y se vuelve a subir la carpeta.
 - **Altas desde el Excel:** el aviso dice cuántas quedaron sin precio (de baja) y
   dónde buscarlas.
 - **Fotos:** se retiró «recuperar fotos varadas» (volvía a subir fotos viejas a

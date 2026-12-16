@@ -111,6 +111,12 @@ td{padding:7px 8px;border-bottom:1px solid var(--s100);vertical-align:middle}
 .opc-listado{display:flex;gap:10px;align-items:flex-start;margin:-4px 0 16px;padding:10px 13px;
   border:1px solid var(--s200);border-radius:var(--rl);background:var(--s50,#f7f7f5);font-size:13px;line-height:1.5;cursor:pointer}
 .opc-listado[hidden]{display:none}
+.listado-sitio{gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;
+  padding:13px 15px;border:1px solid #bcd6ec;border-radius:var(--rl);background:#f2f8fd}
+[data-flujo].ver.listado-sitio{display:flex}
+.listado-sitio .ls-t{display:flex;flex-direction:column;gap:3px;flex:1 1 300px;min-width:0}
+.listado-sitio .ls-t span{font-size:13px;color:var(--s600);line-height:1.5}
+@media(max-width:560px){ .listado-sitio .btn{width:100%;white-space:normal} }
 .opc-listado input{margin-top:3px;flex:none}
 .sbox{border:1px solid var(--s200);border-radius:var(--rl);padding:12px 14px;background:#fff}
 .sbox .v{font-family:'Anton',sans-serif;font-size:26px;line-height:1}
@@ -401,6 +407,15 @@ details.plegable[open]>summary{margin-bottom:12px}
         <b>Suelta aquí el archivo</b>
         <p>o haz clic para buscarlo · .xlsx, .xls o .csv</p>
         <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+      </div>
+      <!-- El listado del conteo anual ya vive en el sitio: no hay que subirlo. -->
+      <div class="listado-sitio" data-flujo="archivo">
+        <div class="ls-t">
+          <b>📋 Listado de inventario del sitio</b>
+          <span>El del conteo anual (INVENTARIO 2026), ya cargado: no tienes que subir nada.
+            Compáralo con el inventario y elige qué productos <b>crear</b> y cuáles <b>dar de baja</b>.</span>
+        </div>
+        <button class="btn b-sec" id="ver-listado" type="button">Revisar contra el inventario</button>
       </div>
       <div class="note">
         Nada se aplica al pulsar aquí. El archivo se lee, se te enseña qué
@@ -929,6 +944,23 @@ details.plegable[open]>summary{margin-bottom:12px}
     });
   }
 
+  /* El listado del conteo anual vive en el sitio (listado-inventario.json):
+     se revisa igual que si se hubiera subido el Excel, y además enseña lo
+     que tenemos y NO viene en él, para darlo de baja si se quiere. */
+  $('ver-listado').addEventListener('click',function(){
+    var b=$('ver-listado'); b.disabled=true;
+    $('p1-estado').textContent='Comparando el listado del sitio con el inventario…';
+    Inventario.analizarListadoDelSitio().then(function(a){
+      b.disabled=false;
+      analisis=a; tipo='conteo';
+      $('p1-estado').textContent='Listado del sitio · '+nf(a.listado.filas)+' productos';
+      pintarConteo(a);
+    }).catch(function(err){
+      b.disabled=false; $('p1-estado').textContent='';
+      toast(err.message||'No se pudo leer el listado del sitio.',true);
+    });
+  });
+
   /* ==================================================================== */
   /*  PASO 2 — REVISAR Y ELEGIR                                           */
   /*                                                                      */
@@ -973,7 +1005,7 @@ details.plegable[open]>summary{margin-bottom:12px}
     var h=ids.map(function(id){
       var g=G[id], vis=filtradas(g);
       totalVis+=vis.length; totalTodo+=g.filas.length;
-      var abierto = q ? vis.length>0 : (id!=='faltan' && !g.soloVer);
+      var abierto = q ? vis.length>0 : (id!=='faltan' && id!=='fuera' && !g.soloVer);
       var cuerpo = vis.length
         ? (g.soloVer ? '' : '<div class="acc-grupo">'+
             '<button class="btn b-gh b-sm" data-todos="si" data-g="'+id+'">Marcar los '+nf(vis.length)+' que se ven</button>'+
@@ -1161,13 +1193,16 @@ details.plegable[open]>summary{margin-bottom:12px}
     var otro=a.conCodigo.filter(function(r){ return r.cambia && r.codigoActual; });
     var iguales=a.conCodigo.length-falta.length-otro.length;
     var revisar=(a.ignoradas||[]).length+(a.codigosRaros||[]).length+(a.repetidos||[]).length+(a.otroNombre||[]).length;
-    $('p2-sub').textContent=nf(a.filas)+' productos en el listado · códigos de barra';
+    var fuera=a.fuera||[];
+    $('p2-sub').textContent=(a.listado ? 'Listado del sitio ('+(a.listado.fuente||'')+') · ' : '')+
+      nf(a.filas)+' productos en el listado · códigos de barra'+(a.completo ? ', altas y bajas' : '');
     $('sum').innerHTML=
       caja(nf(falta.length),'Les falta el código: se les pone', falta.length?'o':'') +
       (otro.length ? caja(nf(otro.length),'Tienen otro código','w') : '') +
       (par.length ? caja(nf(par.length),'Parecidos: confirmar','w') : '') +
       caja(nf(a.ambiguos.length),'Dudosos: elegir', a.ambiguos.length?'w':'') +
-      caja(nf(a.nuevos.length),'No están en el inventario', a.nuevos.length?'n':'') +
+      caja(nf(a.nuevos.length),'No están en el inventario: crear', a.nuevos.length?'n':'') +
+      (a.completo ? caja(nf(fuera.length),'No están en el listado: dar de baja', fuera.length?'w':'') : '') +
       caja(nf(iguales),'Ya estaban bien','') +
       (revisar ? caja(nf(revisar),'Para revisar (no se toca)','') : '');
     $('opc-listado').hidden=false;
@@ -1237,6 +1272,21 @@ details.plegable[open]>summary{margin-bottom:12px}
         ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
         ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
         ['Categoría', function(r){return '<td>'+esc(r.categoria||'')+'</td>';}]
+      ]);
+
+    /* Lo que tenemos activo y el listado (el inventario entero) no trae.
+       Nada sale marcado: dar de baja lo decide una persona. */
+    fuera.forEach(function(r){ r.__k=String(r.item); });
+    if(fuera.length) nuevoGrupo('fuera','Están en el inventario, pero no en el listado',
+      'Marca los que quieras <b>dar de baja</b>: dejan de verse en el catálogo, pero no se borran '+
+      '(conservan foto, código e historial) y se reactivan en Productos → «Dados de baja». '+
+      'Ojo: si el conteo no se terminó, puede faltar algo que sí tienes.',
+      fuera, false, [
+        ['ITEM', function(r){return '<td class="mono">'+esc(r.item)+'</td>';}],
+        ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
+        ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
+        ['Existencia', function(r){return '<td class="mono">'+nf(r.existencia)+'</td>';}],
+        ['Precio', function(r){return '<td class="mono">'+(r.precio>0 ? '$'+Number(r.precio).toFixed(2) : '—')+'</td>';}]
       ]);
 
     /* Lo raro del archivo: se enseña para revisarlo, y no se aplica. */
@@ -1317,10 +1367,12 @@ details.plegable[open]>summary{margin-bottom:12px}
       p=Inventario.aplicarConteo(analisis,{
         codigos:true, altaNuevos:ok.size>0, nuevosSeleccionados:ok,
         codigosOk:lista('codigos').concat(lista('cambiacod')),
-        parecidosOk:lista('parecidos'), elegidos:elegidos, usarCostos:usarCostos
+        parecidosOk:lista('parecidos'), elegidos:elegidos, usarCostos:usarCostos,
+        bajas:lista('fuera')
       }).then(function(r){
         return 'Listo: '+nf(r.codigos)+' código(s) de barra'+(usarCostos?', '+nf(r.costos)+' costo(s)':'')+
-               (r.altas?' y '+nf(r.altas)+' alta(s) con número provisional (sin precio de venta: búscalas en Ajustar)':'')+'.'+
+               (r.altas?', '+nf(r.altas)+' alta(s) con número provisional (sin precio de venta: búscalas en Productos)':'')+
+               (r.bajas?', '+nf(r.bajas)+' dado(s) de baja (se reactivan en Productos → «Dados de baja»)':'')+'.'+
                (r.conflictos?' '+nf(r.conflictos)+' código(s) ya los tenía otro producto y no se repitieron.':'');
       });
     }

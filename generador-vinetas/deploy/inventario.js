@@ -1003,6 +1003,32 @@ window.Inventario = (function () {
     const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
     const ws = wb.Sheets[wb.SheetNames[0]];
     const filas = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, blankrows: false });
+    return analizarConteoFilas(filas);
+  }
+
+  /* El listado de inventario que vive en el sitio (listado-inventario.json):
+     el del conteo anual, ya sin costo, existencia ni nombres de quien contó.
+     Se descarga con la sesión abierta y se revisa como si fuera el Excel. */
+  async function listadoDelSitio(url) {
+    const r = await fetch(url || './listado-inventario.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('No se encontró el listado de inventario en el sitio.');
+    const d = await r.json();
+    if (!d || !Array.isArray(d.filas) || !Array.isArray(d.columnas)) throw new Error('El listado del sitio no tiene el formato esperado.');
+    return d;
+  }
+  async function analizarListadoDelSitio(url) {
+    const d = await listadoDelSitio(url);
+    const res = analizarConteoFilas([d.columnas].concat(d.filas), { completo: true });
+    res.listado = { fuente: d.fuente || '', titulo: d.titulo || '', generado: d.generado || '', filas: d.filas.length };
+    return res;
+  }
+
+  /* analizarConteoFilas(filas, op): lo mismo que analizarConteo, pero con
+     las filas ya leídas (la primera con los encabezados, o un título antes).
+       op.completo -> el listado es el inventario ENTERO: lo que tenemos y no
+                      viene en él se enseña para darlo de baja si se quiere. */
+  function analizarConteoFilas(filas, op) {
+    op = op || {};
 
     /* La hoja de conteo, o cualquier LISTADO DE PRODUCTOS que traiga el
        código de barras: el de un proveedor, uno actualizado a mano… Los
@@ -1225,6 +1251,29 @@ window.Inventario = (function () {
         res.repetidos.push({ fila: r.fila, codigo: r.codigo, nombre: r.nombre, mismoProducto: r.item });
       } else yaCon.set(k, r.codigo);
     }
+
+    /* Lo que tenemos activo y NO viene en el listado. Solo tiene sentido si
+       el listado es el inventario entero (el del sitio, o un archivo que
+       trae casi todo): un listado de proveedor no dice nada de lo demás.
+       Cuenta como «viene» todo lo que una fila pudo ser: lo seguro, lo
+       parecido, cada opción de un dudoso y el dueño de un código. Los de
+       número provisional se crearon aquí a propósito: no se proponen. */
+    const activosReales = productos.filter((p) => p.activo !== false && !esProvisional(p.item)).length;
+    res.completo = !!op.completo || (activosReales > 0 && res.filas >= 0.8 * activosReales);
+    res.fuera = [];
+    if (res.completo) {
+      const enLista = new Set();
+      for (const r of res.conCodigo) enLista.add(String(r.item));
+      for (const r of res.parecidos) enLista.add(String(r.item));
+      for (const r of res.otroNombre) enLista.add(String(r.item));
+      for (const r of res.ambiguos) for (const o of (r.opciones || [])) enLista.add(String(o.item));
+      for (const p of productos) {
+        if (p.activo === false || esProvisional(p.item) || enLista.has(String(p.item))) continue;
+        res.fuera.push({ item: p.item, nombre: p.nombre, codigo: p.codigo || '',
+                         existencia: numOf(p.existencia), precio: numOf(p.precio) });
+      }
+      res.fuera.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+    }
     return res;
   }
 
@@ -1317,28 +1366,43 @@ window.Inventario = (function () {
       }
     }
 
+    /* Los que se marcaron para dar de baja porque no vienen en el listado.
+       NO se borran: quedan de baja con su foto, su código y su historial, y
+       se reactivan desde «Productos de baja». El reporte de FelTec no los
+       vuelve a activar solo (eso pasa únicamente con «sin precio»). */
+    let bajas = 0;
+    const bajasCompartir = [];
+    for (const it of (opciones.bajas || [])) {
+      const p = byItem.get(String(it));
+      if (!p || p.activo === false || esProvisional(p.item)) continue;
+      p.activo = false; p.activoManual = false; p.bajaMotivo = 'listado'; p.tocadoEn = Date.now();
+      st.put(p); bajas++;
+      bajasCompartir.push({ item: p.item, activo: false, activoManual: false, bajaMotivo: 'listado' });
+    }
+
     await txDone(st.transaction);
     meta.cambioSinPublicar = Date.now();
     /* Las altas de la hoja de conteo (y los códigos, si son demasiados para
        mandarlos sueltos) solo llegan a los demás guardando la base. Se marca
        como una carga nueva y Guardar se encarga. El costo no: ese nunca sale
        de este equipo. */
-    if (altas || nuevosCodigos.length > INV_MAX_DE_GOLPE) {
+    const aCompartir = nuevosCodigos.concat(bajasCompartir);
+    if (altas || aCompartir.length > INV_MAX_DE_GOLPE) {
       meta.lastUpload = new Date().toISOString();
       meta.baselineAt = meta.lastUpload;
     }
     await saveMeta();
     await loadAll();
-    emitir('conteo', { codigos: codigos, costos: costos, altas: altas });
+    emitir('conteo', { codigos: codigos, costos: costos, altas: altas, bajas: bajas });
 
     /* De la hoja de conteo se comparte el código de barras, que le sirve a
-       todo el mundo para escanear. El COSTO no: es lo que pagamos nosotros y
-       esto se sirve sin clave. */
-    if (nuevosCodigos.length && nuevosCodigos.length <= INV_MAX_DE_GOLPE) {
-      _empujar(nuevosCodigos);
+       todo el mundo para escanear, y las bajas. El COSTO no: es lo que
+       pagamos nosotros y esto se sirve sin clave. */
+    if (aCompartir.length && aCompartir.length <= INV_MAX_DE_GOLPE) {
+      _empujar(aCompartir);
     }
 
-    return { codigos: codigos, costos: costos, altas: altas, conflictos: conflictos };
+    return { codigos: codigos, costos: costos, altas: altas, bajas: bajas, conflictos: conflictos };
   }
 
   /* ================ CUANDO UN PRODUCTO VUELVE A VERSE ====================
@@ -4443,7 +4507,8 @@ window.Inventario = (function () {
     setDestacado, historial, catalogo, categorias, sinPrecio, recientes, tocar, marcarVisto,
     setMarca, setFicha, soltarFicha, fichaFijada, FICHA_CAMPOS,
     diferenciasConReporte,
-    analizarConteo, aplicarConteo, setActivo, deBaja, altaProducto, setCodigo,
+    analizarConteo, analizarConteoFilas, analizarListadoDelSitio, listadoDelSitio,
+    aplicarConteo, setActivo, deBaja, altaProducto, setCodigo,
     parecidoNombres, esOtroProducto, esProvisional, nombreDeReporte, palabrasProducto: _palabrasProducto,
     respaldosLocales, respaldoLocal, respaldarAhora, descargarRespaldo,
     versionesBase, bajarVersionBase, restaurarVersionBase, nombresDeFotos,
