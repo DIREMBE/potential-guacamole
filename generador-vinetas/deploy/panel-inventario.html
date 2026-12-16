@@ -766,7 +766,7 @@ details.plegable[open]>summary{margin-bottom:12px}
 
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js"></script>
+<script src="assets/vendor/xlsx-0.18.5.mini.min.js"></script>
 <script src="inventario.js"></script>
 <script src="analisis.js"></script>
 <script src="sincronia.js"></script>
@@ -1009,6 +1009,13 @@ details.plegable[open]>summary{margin-bottom:12px}
   $('q-rev-x').addEventListener('click',function(){ $('q-rev').value=''; pintarGrupos(); });
 
   $('grupos').addEventListener('change',function(e){
+    var sd=e.target.closest('select[data-dud]');
+    if(sd){
+      ELEGIDO[sd.dataset.dud]=sd.value;
+      /* Elegir es querer aplicarlo: se marca solo. */
+      if(G.dudosos && !G.dudosos.marcados.has(sd.dataset.dud)){ G.dudosos.marcados.add(sd.dataset.dud); pintarGrupos(); }
+      return;
+    }
     var c=e.target.closest('input.ck'); if(!c) return;
     var g=G[c.dataset.g]; if(!g) return;
     if(c.checked) g.marcados.add(c.dataset.k); else g.marcados.delete(c.dataset.k);
@@ -1118,17 +1125,53 @@ details.plegable[open]>summary{margin-bottom:12px}
   }
 
   /* -------------------------- la hoja de conteo ----------------------- */
+  /* Qué producto se eligió para cada dudoso (o «nuevo»). Vive fuera de la
+     tabla, igual que lo marcado, para que el buscador no lo pierda. */
+  var ELEGIDO={};
   function pintarConteo(a){
-    G={};
+    G={}; ELEGIDO={};
+    var par=a.parecidos||[];
     $('p2-sub').textContent=nf(a.filas)+' filas leídas · códigos de barra y costos';
     $('sum').innerHTML=
       caja(nf(a.conCodigo.length),'Casan con un producto','o') +
+      (par.length ? caja(nf(par.length),'Parecidos: confirmar','w') : '') +
+      caja(nf(a.ambiguos.length),'Dudosos: elegir', a.ambiguos.length?'w':'') +
       caja(nf(a.nuevos.length),'No están en el inventario', a.nuevos.length?'n':'') +
-      caja(nf(a.ambiguos.length),'Dudosos', a.ambiguos.length?'w':'') +
       caja(nf(a.sinCodigo||0),'Sin código','');
 
     a.conCodigo.forEach(function(r){ r.__k=r.item; });
     a.nuevos.forEach(function(r,i){ r.__k=r.codigo+'|'+r.nombre; r.__i=i; });
+    par.forEach(function(r){ r.__k=r.codigo+'|'+r.nombre; });
+    a.ambiguos.forEach(function(r){ r.__k=r.codigo+'|'+r.nombre; ELEGIDO[r.__k]=(r.opciones[0]||{}).item||'__nuevo'; });
+
+    /* Escrito distinto que en el inventario, pero hay uno que se le parece
+       mucho: se propone. Así el código va al producto que ya tienes y no a
+       uno repetido. Los de 90 % o más salen marcados. */
+    if(par.length) nuevoGrupo('parecidos','Parecidos: ¿son el mismo producto?',
+      'El nombre no es igual, pero se parece mucho a uno que ya tienes. Si es el mismo, se le pone el código y el costo '+
+      '(no se crea otro). Desmarca los que no sean.',
+      par, false, [
+        ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
+        ['En el listado', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
+        ['En el inventario', function(r){return '<td><span class="mono">'+esc(r.item)+'</span> · '+esc(r.nombreActual)+'</td>';}],
+        ['Parecido', function(r){return '<td class="mono">'+r.parecido+'%</td>';}]
+      ]);
+    if(G.parecidos) par.forEach(function(r){ if(r.parecido>=90) G.parecidos.marcados.add(String(r.__k)); });
+
+    /* Varios posibles: se elige cuál es (o que es nuevo). */
+    if(a.ambiguos.length) nuevoGrupo('dudosos','Dudosos: elige cuál es',
+      'Hay más de un producto que podría ser. Elige el correcto, o «es nuevo» para darlo de alta. Solo se aplican los marcados.',
+      a.ambiguos, false, [
+        ['Código', function(r){return '<td class="mono">'+esc(r.codigo||'')+'</td>';}],
+        ['En el listado', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
+        ['Es…', function(r){
+          var v=ELEGIDO[r.__k];
+          return '<td><select class="txt" data-dud="'+esc(r.__k)+'" style="max-width:340px">'+
+            r.opciones.map(function(o){ return '<option value="'+esc(o.item)+'"'+(v===o.item?' selected':'')+'>'+
+              esc(o.item)+' · '+esc(o.nombre)+(o.s?' ('+o.s+'%)':'')+'</option>'; }).join('')+
+            '<option value="__nuevo"'+(v==='__nuevo'?' selected':'')+'>es nuevo: darlo de alta</option></select></td>';
+        }]
+      ]);
 
     if(a.conCodigo.length) nuevoGrupo('codigos','Códigos de barra y costos',
       'Se le ponen el código y el costo a productos que ya tienes.',
@@ -1181,16 +1224,21 @@ details.plegable[open]>summary{margin-bottom:12px}
       }).then(function(r){
         var cr=(r.cruces||[]).length;
         return 'Listo: '+nf(r.actualizados)+' precio(s), '+nf(r.agregados)+' alta(s)'+
+               (r.altasSinPrecio?' ('+nf(r.altasSinPrecio)+' sin precio: quedan de baja hasta que les pongas precio; están en Ajustar → «Dados de baja»)':'')+
                (r.quitados?', '+nf(r.quitados)+' baja(s)':'')+'.'+
                (cr?' '+nf(cr)+' producto(s) con el ITEM cruzado no se tocaron: revísalos en Reparar productos cruzados.':'');
       });
     }else{
       var ok=new Set(lista('cnuevos'));
+      var elegidos={};
+      lista('dudosos').forEach(function(k){ elegidos[k]=ELEGIDO[k]; });
       p=Inventario.aplicarConteo(analisis,{
-        codigos:true, altaNuevos:ok.size>0, nuevosSeleccionados:ok
+        codigos:true, altaNuevos:ok.size>0, nuevosSeleccionados:ok,
+        parecidosOk:lista('parecidos'), elegidos:elegidos
       }).then(function(r){
         return 'Listo: '+nf(r.codigos)+' código(s) de barra, '+nf(r.costos)+' costo(s)'+
-               (r.altas?' y '+nf(r.altas)+' alta(s)':'')+'.';
+               (r.altas?' y '+nf(r.altas)+' alta(s) (sin precio de venta: búscalas en Ajustar → «Con existencia y sin precio»)':'')+'.'+
+               (r.conflictos?' '+nf(r.conflictos)+' código(s) ya los tenía otro producto y no se repitieron.':'');
       });
     }
     p.then(function(msg){

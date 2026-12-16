@@ -1,0 +1,9 @@
+Librerías guardadas en el sitio (copias exactas de npm, sin CDN externo)
+
+react 18.3.1 / react-dom 18.3.1 ........ MIT · (c) Meta Platforms, Inc. and affiliates
+xlsx (SheetJS) 0.18.5, versión mini ..... Apache-2.0 · (c) SheetJS LLC
+JsBarcode 3.11.6 ........................ MIT · (c) Johan Lindell
+jsPDF 2.5.2 ............................. MIT · (c) James Hall, yWorks GmbH y colaboradores
+
+Los textos completos de las licencias están en cada paquete de npm
+(https://www.npmjs.com/package/<nombre>).

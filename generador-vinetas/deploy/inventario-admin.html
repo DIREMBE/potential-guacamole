@@ -145,6 +145,9 @@ input[type=checkbox]{accent-color:var(--orange);width:16px;height:16px;cursor:po
 </header>
 
 <div class="wrap">
+  <!-- Pantalla que se está retirando: lo mismo está en el panel. Sigue
+       abriendo para que nadie pierda un enlace guardado. -->
+  <div style="background:#fff7e6;border:1px solid #e8c37a;border-left:4px solid #F06030;border-radius:8px;padding:11px 14px;margin:0 0 14px;font-size:14px;line-height:1.5;color:#4a3a1a"><b>Esta pantalla se está retirando.</b> Lo mismo, y revisado antes de aplicarlo, está en <a href="panel-inventario.html" style="color:#d6481c;font-weight:700">Análisis de inventario</a> → «Ajustar» y el botón «Ficha» de cada producto.</div>
   <!-- ¿esto se comparte o se queda en este equipo? (sincronia.js) -->
   <div id="sync-estado"></div>
   <!-- Aviso de cambios que aún no ve nadie más -->
@@ -454,12 +457,13 @@ input[type=checkbox]{accent-color:var(--orange);width:16px;height:16px;cursor:po
 
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js"></script>
+<script src="assets/vendor/xlsx-0.18.5.mini.min.js"></script>
 <script src="inventario.js"></script>
 <script src="sincronia.js"></script>
-<!-- TEMPORAL: recuperar fotos varadas en un equipo. Para quitarlo, borra
-     esta línea y el archivo recuperar-fotos.js. No toca nada más. -->
-<script src="recuperar-fotos.js"></script>
+<!-- «Recuperar fotos varadas» se retiró: subía cualquier foto vieja que
+     quedara en un equipo, aunque ese ITEM ya fuera otro producto, y así se
+     cruzaban fotos. Ahora lo hace «Guardar», que revisa que la foto siga
+     siendo de ese producto antes de subirla. -->
 <script>
 (function(){
   'use strict';

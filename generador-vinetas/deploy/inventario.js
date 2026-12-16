@@ -25,6 +25,7 @@ window.Inventario = (function () {
   let cambios = [];              // registro de cambios de precio
   let imagenes = new Map();      // item -> data URI (foto del producto)
   let imagenesT = new Map();     // item -> cuándo se guardó la foto
+  let imagenesNombre = new Map(); // item -> cómo se llamaba el producto al guardar la foto
   let fotosServidor = new Set(); // items cuya foto ya está en el servidor (Netlify)
   let fotosMas = {};              // item -> cuántas fotos tiene en el sitio, si son más de una
   let fotosVer = {};              // item -> versión de sus fotos (para no enseñar una vieja)
@@ -93,6 +94,7 @@ window.Inventario = (function () {
     const imgs = await reqP(store(COLS.imagenes).getAll());
     imagenes = new Map(imgs.map((r) => [String(r.item), r.data]));
     imagenesT = new Map(imgs.map((r) => [String(r.item), r.t || 0]));
+    imagenesNombre = new Map(imgs.filter((r) => r.nombre).map((r) => [String(r.item), r.nombre]));
     const m = await reqP(store(COLS.meta).get('meta'));
     meta = (m && m.v) ? m.v : { lastUpload: null, count: 0, baselineAt: null };
     metaLeida = true;
@@ -575,7 +577,9 @@ window.Inventario = (function () {
     }
     if (paraCompartir.length) _empujar(paraCompartir);
 
-    return { actualizados, agregados, quitados, cruces,
+    let altasSinPrecio = 0;
+    for (const f of analisis.nuevos) if (okNuevo.has(f.item) && !(numOf(f.precio) > 0)) altasSinPrecio++;
+    return { actualizados, agregados, quitados, cruces, altasSinPrecio,
              compartidos: paraCompartir.length <= INV_MAX_DE_GOLPE ? paraCompartir.length : 0 };
   }
 
@@ -879,7 +883,8 @@ window.Inventario = (function () {
     if (!byItem.get(key)) throw new Error('El producto ya no está en el inventario (ITEM ' + key + ').');
     const data = await _procesarImagen(file);
     try {
-      await guardar(COLS.imagenes, (st) => st.put({ item: key, data, t: Date.now() }));
+      const prodFoto = byItem.get(key);
+      await guardar(COLS.imagenes, (st) => st.put({ item: key, data, t: Date.now(), nombre: prodFoto ? prodFoto.nombre : '' }));
     } catch (e) {
       if (e && /quota/i.test(e.name + ' ' + e.message)) {
         throw new Error('Ya no hay espacio en este navegador para más fotos. Publica las fotos al sitio y luego borra las que no necesites.');
@@ -938,21 +943,35 @@ window.Inventario = (function () {
     const ws = wb.Sheets[wb.SheetNames[0]];
     const filas = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, blankrows: false });
 
-    // la cabecera real puede no ser la primera fila (el archivo trae título)
+    /* La hoja de conteo, o cualquier LISTADO DE PRODUCTOS que traiga el
+       código de barras: el de un proveedor, uno actualizado a mano… Los
+       encabezados se buscan por nombre (en cualquier orden) y la cabecera
+       puede no ser la primera fila (el archivo trae título). Sin una columna
+       de código de barras no es un listado: es el reporte de FelTec, que va
+       por su propio camino. */
+    const sinTilde = (x) => _sinAcentos(upper(x)).replace(/\s+/g, ' ');
+    const busca = (cab, nombres) => { for (const n of nombres) { const i = cab.indexOf(n); if (i >= 0) return i; } return -1; };
+    const N_CODIGO = ['CODIGO DE BARRAS', 'COD. BARRAS', 'COD BARRAS', 'CODIGO BARRAS', 'BARRAS', 'EAN', 'UPC', 'CODIGO', 'COD.'];
+    const N_NOMBRE = ['PRODUCTO', 'DESCRIPCION', 'NOMBRE', 'ARTICULO', 'NOMBRE DEL PRODUCTO'];
     let iCab = -1;
     for (let i = 0; i < Math.min(filas.length, 15); i++) {
-      const f = (filas[i] || []).map((x) => upper(x));
-      if (f.indexOf('CODIGO') >= 0 || f.indexOf('CÓDIGO') >= 0) { iCab = i; break; }
+      const f = (filas[i] || []).map(sinTilde);
+      if (busca(f, N_CODIGO) >= 0 && busca(f, N_NOMBRE) >= 0) { iCab = i; break; }
     }
     if (iCab < 0) throw new Error('No se encontró la columna CÓDIGO. ¿Es la hoja de conteo?');
-    const cab = (filas[iCab] || []).map((x) => upper(x));
+    const cab = (filas[iCab] || []).map(sinTilde);
     const col = {
-      codigo: Math.max(cab.indexOf('CODIGO'), cab.indexOf('CÓDIGO')),
-      nombre: Math.max(cab.indexOf('PRODUCTO'), cab.indexOf('DESCRIPCION')),
-      unidad: Math.max(cab.indexOf('PRES.'), cab.indexOf('PRES'), cab.indexOf('UNIDAD')),
-      costo: cab.indexOf('COSTO'),
-      stock: cab.indexOf('STOCK'),
+      codigo: busca(cab, N_CODIGO),
+      nombre: busca(cab, N_NOMBRE),
+      unidad: busca(cab, ['PRES.', 'PRES', 'UNIDAD', 'UNIDAD MEDIDA', 'UNIDAD DE MEDIDA', 'PRESENTACION']),
+      costo: busca(cab, ['COSTO', 'C. COMPRA', 'COSTO UNITARIO', 'P. COMPRA']),
+      stock: busca(cab, ['STOCK', 'EXISTENCIA', 'CANTIDAD', 'CONTEO']),
+      /* Si el listado trae el ITEM de FelTec, es lo más seguro para casar. */
+      item: busca(cab, ['ITEM', 'COD. ITEM', 'CODIGO ITEM', 'CODIGO FELTEC']),
+      marca: busca(cab, ['MARCA']),
+      categoria: busca(cab, ['CATEGORIA', 'LINEA', 'FAMILIA']),
     };
+    if (col.item === col.codigo) col.item = -1;
     if (col.nombre < 0) throw new Error('No se encontró la columna PRODUCTO en la hoja de conteo.');
 
     // índices de los productos que ya tenemos
@@ -967,7 +986,34 @@ window.Inventario = (function () {
       }
     }
 
-    const res = { conCodigo: [], nuevos: [], ambiguos: [], sinCodigo: 0, filas: 0, categoria: '' };
+    /* Para lo que no casa por nombre exacto: los productos agrupados por la
+       primera palabra (TUBO, LLAVE, MARTILLO…), y se mira cuánto se parecen. */
+    const porPrimera = new Map();
+    for (const p of productos) {
+      const w = _palabrasProducto(p.nombre)[0];
+      if (!w) continue;
+      if (!porPrimera.has(w)) porPrimera.set(w, []);
+      porPrimera.get(w).push(p);
+    }
+    const parecidos = (reg) => {
+      const w = _palabrasProducto(reg.nombre)[0];
+      const l = [];
+      for (const p of (porPrimera.get(w) || [])) {
+        if (esOtroProducto(reg.nombre, p.nombre)) continue;
+        let s = parecidoNombres(reg.nombre, p.nombre);
+        /* Que el más largo también se parezca: «MARTILLO» no es igual a
+           «MARTILLO UÑA 16 OZ TRUPER» aunque todas sus palabras estén. */
+        const A = _palabrasProducto(reg.nombre).length, B = _palabrasProducto(p.nombre).length;
+        s = s * (0.6 + 0.4 * Math.min(A, B) / Math.max(A, B));
+        if (reg.marca && p.marca && upper(reg.marca) === upper(p.marca)) s += 0.05;
+        if (reg.costo > 0 && numOf(p.costo) > 0 && Math.abs(numOf(p.costo) - reg.costo) < 0.02) s += 0.05;
+        if (s >= 0.6) l.push({ p, s: Math.min(1, s) });
+      }
+      return l.sort((a, b) => b.s - a.s);
+    };
+
+    const res = { conCodigo: [], parecidos: [], nuevos: [], ambiguos: [], sinCodigo: 0, filas: 0, categoria: '',
+                  yaTenian: 0, columnas: Object.keys(col).filter((k) => col[k] >= 0) };
     let categoria = '';
     for (let i = iCab + 1; i < filas.length; i++) {
       const f = filas[i] || [];
@@ -984,14 +1030,23 @@ window.Inventario = (function () {
         codigo: codigo,
         nombre: nombre,
         base: _base(nombre),
-        marca: _marcaDe(nombre),
-        categoria: categoria,
+        marca: (col.marca >= 0 && String(f[col.marca] || '').trim()) || _marcaDe(nombre),
+        categoria: (col.categoria >= 0 && String(f[col.categoria] || '').trim()) || categoria,
         unidad: col.unidad >= 0 ? String(f[col.unidad] || '').trim() : '',
         costo: col.costo >= 0 ? numOf(f[col.costo]) : 0,
         stock: col.stock >= 0 ? numOf(f[col.stock]) : 0,
       };
+      reg.k = reg.codigo + '|' + reg.nombre;
 
-      let cand = porBase.get(reg.base) || [];
+      /* 1) Por ITEM, si el listado lo trae. 2) Por el código de barras: si ya
+         lo tiene un producto, ese es (no se toca). */
+      const itemListado = col.item >= 0 ? String(f[col.item] == null ? '' : f[col.item]).trim() : '';
+      const porItemListado = itemListado ? byItem.get(itemListado) : null;
+      const porCodigoYa = codigo ? byCodigo.get(normCod(codigo)) : null;
+      let cand = porItemListado ? [porItemListado]
+               : porCodigoYa ? [porCodigoYa]
+               : (porBase.get(reg.base) || []);
+      if (porCodigoYa && !porItemListado) res.yaTenian++;
       if (cand.length > 1) {
         const cerca = cand.filter((p) => reg.costo > 0 && Math.abs(numOf(p.costo) - reg.costo) < 0.02);
         if (cerca.length === 1) cand = cerca;
@@ -1017,7 +1072,24 @@ window.Inventario = (function () {
         reg.opciones = cand.slice(0, 5).map((p) => ({ item: p.item, nombre: p.nombre }));
         res.ambiguos.push(reg);
       } else {
-        res.nuevos.push(reg);
+        /* 3) Escrito distinto: se busca el que más se le parece. Si hay uno
+           claro, se propone (una persona lo confirma); si hay varios, se
+           dejan elegir. Antes salía como «nuevo» y, si se marcaba, quedaba
+           el producto repetido con el código en el duplicado. */
+        const l = parecidos(reg);
+        const mejor = l[0], segundo = l[1];
+        if (mejor && mejor.s >= 0.75 && (!segundo || mejor.s - segundo.s >= 0.1)) {
+          reg.item = mejor.p.item;
+          reg.nombreActual = mejor.p.nombre;
+          reg.codigoActual = mejor.p.codigo || '';
+          reg.parecido = Math.round(mejor.s * 100);
+          res.parecidos.push(reg);
+        } else if (mejor) {
+          reg.opciones = l.slice(0, 5).map((x) => ({ item: x.p.item, nombre: x.p.nombre, s: Math.round(x.s * 100) }));
+          res.ambiguos.push(reg);
+        } else {
+          res.nuevos.push(reg);
+        }
       }
     }
     return res;
@@ -1031,17 +1103,42 @@ window.Inventario = (function () {
     const altaNuevos = !!opciones.altaNuevos;
     const nuevosOk = opciones.nuevosSeleccionados || null;   // Set de códigos
 
-    let codigos = 0, costos = 0, altas = 0;
+    let codigos = 0, costos = 0, altas = 0, conflictos = 0;
     const nuevosCodigos = [];        // lo que vale la pena compartir
     const st = store(COLS.productos, 'readwrite');
 
+    /* Lo que se va a casar: lo seguro, los parecidos que se confirmaron y
+       los dudosos a los que se les eligió producto. Un dudoso puede
+       elegirse como «nuevo»: va con los nuevos. */
+    const okParecidos = new Set((opciones.parecidosOk || []).map(String));
+    const elegidos = opciones.elegidos || {};
+    const casar = (analisis.conCodigo || []).slice();
+    for (const r of (analisis.parecidos || [])) if (okParecidos.has(r.k || (r.codigo + '|' + r.nombre))) casar.push(r);
+    const nuevosElegidos = [];
+    for (const r of (analisis.ambiguos || [])) {
+      const k = r.k || (r.codigo + '|' + r.nombre);
+      const e = elegidos[k];
+      if (!e) continue;
+      if (e === '__nuevo') nuevosElegidos.push(r);
+      else casar.push(Object.assign({}, r, { item: e }));
+    }
+    /* Un código de barras es de UN producto: si ya lo tiene otro, no se
+       repite (se cuenta como conflicto para revisarlo). */
+    const duenoCodigo = new Map();
+    for (const p of productos) if (p.codigo) duenoCodigo.set(normCod(p.codigo), String(p.item));
+
     if (ponerCodigos) {
-      for (const r of (analisis.conCodigo || [])) {
+      for (const r of casar) {
         const p = byItem.get(String(r.item));
         if (!p) continue;
         let toco = false;
-        if (r.codigo && p.codigo !== r.codigo) {
+        const dueno = r.codigo ? duenoCodigo.get(normCod(r.codigo)) : null;
+        if (r.codigo && p.codigo !== r.codigo && dueno && dueno !== String(p.item)) {
+          conflictos++;
+        } else if (r.codigo && p.codigo !== r.codigo) {
+          if (p.codigo) duenoCodigo.delete(normCod(p.codigo));
           p.codigo = r.codigo; codigos++; toco = true;
+          duenoCodigo.set(normCod(r.codigo), String(p.item));
           nuevosCodigos.push({ item: p.item, codigo: r.codigo });
         }
         if (r.costo > 0 && numOf(p.costo) !== r.costo) { p.costo = r.costo; costos++; toco = true; }
@@ -1050,11 +1147,15 @@ window.Inventario = (function () {
       }
     }
 
-    if (altaNuevos) {
+    if (altaNuevos || nuevosElegidos.length) {
       /* ITEM provisional, no «el siguiente número»: ese número es el que
          FelTec le dará a su próximo producto (ver _itemProvisional). */
-      for (const r of (analisis.nuevos || [])) {
-        if (nuevosOk && !nuevosOk.has(r.codigo + '|' + r.nombre)) continue;
+      const aCrear = (altaNuevos ? (analisis.nuevos || []).filter((r) => !nuevosOk || nuevosOk.has(r.codigo + '|' + r.nombre)) : [])
+        .concat(nuevosElegidos);
+      for (const r of aCrear) {
+        /* Si su código ya lo tiene otro producto, no se crea repetido. */
+        if (r.codigo && duenoCodigo.has(normCod(r.codigo))) { conflictos++; continue; }
+        if (r.codigo) duenoCodigo.set(normCod(r.codigo), 'nuevo');
         const item = _itemProvisional();
         byItem.set(item, { item });          // reservado, para que el siguiente no lo repita
         st.put({
@@ -1088,7 +1189,7 @@ window.Inventario = (function () {
       _empujar(nuevosCodigos);
     }
 
-    return { codigos: codigos, costos: costos, altas: altas };
+    return { codigos: codigos, costos: costos, altas: altas, conflictos: conflictos };
   }
 
   /* ================ CUANDO UN PRODUCTO VUELVE A VERSE ====================
@@ -1811,8 +1912,13 @@ window.Inventario = (function () {
   function _fotosSoloAqui() {
     const l = [];
     imagenes.forEach((_, item) => {
-      if (!byItem.has(String(item))) return;              // producto que ya no está
+      const p = byItem.get(String(item));
+      if (!p) return;                                     // producto que ya no está
       if (fotosServidor.has(String(item))) return;        // ya está en línea
+      /* Si la foto se tomó cuando ese ITEM era OTRO producto, no se sube:
+         se cruzaría. Se queda en el equipo hasta que alguien la revise. */
+      const de = imagenesNombre.get(String(item));
+      if (de && esOtroProducto(de, p.nombre)) return;
       l.push(String(item));
     });
     return l;
@@ -2069,6 +2175,14 @@ window.Inventario = (function () {
     return new Blob([u], { type: tipo });
   }
 
+  /* Con cada foto el sitio guarda el NOMBRE que tenía el producto al subirla.
+     Si un día ese ITEM pasa a ser otro producto, se nota: la foto dice
+     «llave de paso» y el producto «careta». Lo usa «Reparar productos». */
+  function _nombreParaFoto(item) {
+    const p = byItem.get(String(item));
+    return encodeURIComponent(String((p && p.nombre) || '').slice(0, 100));
+  }
+
   // Sube la foto al servidor. Devuelve true si quedó guardada allí.
   async function _subirFotoServidor(item, dataUri) {
     if (!servidorActivo) return false;
@@ -2076,7 +2190,7 @@ window.Inventario = (function () {
       const tipo = (/^data:([^;,]+)/i.exec(String(dataUri)) || [, 'image/jpeg'])[1];
       const r = await fetch(API_FOTOS + '/' + encodeURIComponent(item), {
         method: 'POST',
-        headers: { 'content-type': tipo, 'x-fsj-clave': _claveEnvio() },
+        headers: { 'content-type': tipo, 'x-fsj-clave': _claveEnvio(), 'x-fsj-nombre': _nombreParaFoto(item) },
         body: _dataUriABlob(dataUri),
       });
       if (!r.ok) { _ultimoErrorServidor = (r.status === 401 || r.status === 403) ? 'clave' : 'red'; return false; }
@@ -2195,7 +2309,7 @@ window.Inventario = (function () {
     try {
       r = await fetch(API_FOTOS + '/' + encodeURIComponent(k) + '/' + (n + 1), {
         method: 'POST',
-        headers: { 'content-type': tipo, 'x-fsj-clave': _claveEnvio() },
+        headers: { 'content-type': tipo, 'x-fsj-clave': _claveEnvio(), 'x-fsj-nombre': _nombreParaFoto(k) },
         body: _dataUriABlob(data),
       });
     } catch (e) { throw new Error('No se pudo conectar con el sitio. Revisa el internet.'); }
@@ -3783,6 +3897,16 @@ window.Inventario = (function () {
   /* =================== VERSIONES GUARDADAS EN EL SITIO ==================
      El sitio guarda las últimas bases (ver base.mjs). Se pueden mirar sin
      cambiar nada, para comparar, y gerencia puede devolver el sitio a una. */
+  /* Con qué nombre de producto se subió cada foto del sitio (pide clave). */
+  async function nombresDeFotos() {
+    if (!_claveEnvio()) return {};
+    try {
+      const r = await fetch(API_FOTOS + '?nombres=1', { headers: { 'x-fsj-clave': _claveEnvio() }, cache: 'no-store' });
+      const d = await r.json().catch(() => null);
+      return (r.ok && d && d.nombres) ? d.nombres : {};
+    } catch (e) { return {}; }
+  }
+
   async function versionesBase() {
     if (!_claveEnvio()) return { ok: false, motivo: 'sin-clave', historial: [] };
     try {
@@ -3942,11 +4066,13 @@ window.Inventario = (function () {
     if (imagenes.has(de)) {
       const dataUri = imagenes.get(de);
       const stI = store(COLS.imagenes, 'readwrite');
-      stI.put({ item: a, data: dataUri, t: imagenesT.get(de) || Date.now() });
+      const nomFoto = String(op.nombre || (dst0 && dst0.nombre) || '');
+      stI.put({ item: a, data: dataUri, t: imagenesT.get(de) || Date.now(), nombre: nomFoto });
       stI.delete(de);
       await txDone(stI.transaction);
       imagenes.set(a, dataUri); imagenesT.set(a, imagenesT.get(de) || Date.now());
-      imagenes.delete(de); imagenesT.delete(de);
+      if (nomFoto) imagenesNombre.set(a, nomFoto); else imagenesNombre.delete(a);
+      imagenes.delete(de); imagenesT.delete(de); imagenesNombre.delete(de);
     }
 
     /* 2) Lo nuestro, al destino. Si el destino es de FelTec, su nombre y su
@@ -4171,7 +4297,7 @@ window.Inventario = (function () {
     analizarConteo, aplicarConteo, setActivo, deBaja, altaProducto, setCodigo,
     parecidoNombres, esOtroProducto, esProvisional, nombreDeReporte, palabrasProducto: _palabrasProducto,
     respaldosLocales, respaldoLocal, respaldarAhora, descargarRespaldo,
-    versionesBase, bajarVersionBase, restaurarVersionBase,
+    versionesBase, bajarVersionBase, restaurarVersionBase, nombresDeFotos,
     devolverNombre, moverProducto,
     todos: () => productos.slice(),
     setPromo, quitarPromo, promociones, enOferta, descuento,

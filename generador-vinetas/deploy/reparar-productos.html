@@ -355,10 +355,16 @@ select.inp{padding:0 6px}
     });
   }
 
+  /* Con qué nombre de producto se subió cada foto (desde esta versión).
+     Si el producto de ese ITEM ya es otro, la foto no es suya. */
+  var NOMFOTOS={};
+  var REF_FOTO={ id:'fotos', etiqueta:'Nombre con que se subió la foto', fecha:'', activa:true };
+
   var refsSitioPedidas=false;
   function cargarReferenciasDelSitio(){
     if(refsSitioPedidas || !(window.FSJAuth&&FSJAuth.usuario())) return;
     refsSitioPedidas=true;
+    Inventario.nombresDeFotos().then(function(n){ NOMFOTOS=n||{}; analizar(); });
     Inventario.versionesBase().then(function(v){
       if(!v.ok){ refsSitioPedidas=false; return; }
       v.historial.forEach(function(h){
@@ -481,7 +487,11 @@ select.inp{padding:0 6px}
       var comparar=fijado?(p.nombreReporte||''):p.nombre;
       /* Cómo se llamaba según cada referencia, si era OTRO producto. */
       var antes=null;
-      for(var i=0;comparar&&i<activas.length;i++){
+      /* Lo más seguro primero: con qué producto se subió su foto. */
+      if(comparar && NOMFOTOS[it] && Inventario.tieneImagen(it) && Inventario.esOtroProducto(NOMFOTOS[it],comparar)){
+        antes={ ref:REF_FOTO, r:{ nombre:NOMFOTOS[it], categoria:'', unidad:'', existencia:0 } };
+      }
+      for(var i=0;comparar&&!antes&&i<activas.length;i++){
         var r=activas[i].mapa.get(it);
         if(r&&r.nombre&&Inventario.esOtroProducto(r.nombre,comparar)){ antes={ ref:activas[i], r:r }; break; }
       }

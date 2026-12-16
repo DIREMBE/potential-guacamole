@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="tablero/vendor/xlsx-0.18.5.full.min.js"></script>
 
 <style>
 :root{
@@ -405,7 +405,7 @@ h3.sec{font-family:"Barlow Condensed",sans-serif; text-transform:uppercase; lett
 <header class="mast">
   <div class="mast-in">
     <div class="brand">
-      <span class="eyebrow">Ferretería San José · Planilla 2026</span>
+      <span class="eyebrow" id="eyebrowAnio">Ferretería San José · Planilla 2026</span>
       <h1>Conversor de Marcador</h1>
       <span class="sub">Convierte la exportación del marcador biométrico en el cuadro semanal de asistencia, listo para pegar en la planilla.</span>
     </div>
@@ -704,6 +704,25 @@ function normalizarEmpleados(arr){
 
 const LS_EMPLEADOS = 'fsj-marcador-empleados';
 const LS_MAPEO = 'fsj-marcador-mapeo';
+/* Quién es cada USUARIO del reloj, por su nombre («mariod» -> «MARTINEZ
+   DIAZ, MARIO JAVIER»). Ver resolverUsuario. */
+const LS_POR_USUARIO = 'fsj-marcador-por-usuario';
+function limpiarPorUsuario(x){
+  const out={};
+  if(!x || typeof x!=='object') return out;
+  for(const k of Object.keys(x)){
+    const v=String(x[k]||'').trim();
+    if(/^[A-Z0-9]{1,40}$/.test(k) && v && v.length<=80) out[k]=v;
+  }
+  return out;
+}
+function cargarPorUsuario(){
+  try{ return limpiarPorUsuario(JSON.parse(localStorage.getItem(LS_POR_USUARIO)||'null')); }
+  catch(e){ return {}; }
+}
+function guardarPorUsuario(){
+  try{ localStorage.setItem(LS_POR_USUARIO, JSON.stringify(S.porUsuario)); }catch(e){}
+}
 
 function cargarMapeo(){
   try{
@@ -747,7 +766,9 @@ function limpiarExtras(x){
     const v=x[k]; if(!v || typeof v!=='object') continue;
     const f={};
     for(const c of ['viajes','bono','comision','otras','ventas']){ const n=+v[c]; if(n) f[c]=n; }
-    if(Object.keys(f).length) out[k]=f;
+    /* «36|5» (de antes, sin año) pasa a «202636|5». */
+    const p=k.split('|');
+    if(Object.keys(f).length) out[semId(+p[0])+'|'+p[1]]=f;
   }
   return out;
 }
@@ -843,7 +864,20 @@ function adivinarEmpleado(usuario){
     }
     if(vale) encajan.push(i+1);
   }
-  return encajan.length===1 ? encajan[0] : null;
+  if(encajan.length===1) return encajan[0];
+  if(encajan.length>1) return null;
+  /* Nadie encajó con nombre + inicial. Si el usuario empieza por un nombre
+     que en la lista tiene UNA sola persona, es ella: «ilderb» es ILDER
+     STEVEN aunque su apellido (la B) no esté en la planilla; lo mismo
+     «gersong» o «davidr». */
+  /* Solo para quien en la lista NO tiene apellidos (sin coma): a los demás
+     su apellido ya los distingue, y si no encajó es que no son ellos. */
+  const porNombre=[];
+  for(let i=0;i<EMPLEADOS.length;i++){
+    const p=partirNombre(EMPLEADOS[i].nombre);
+    if(p.nombres.some(nom=>nom.length>=3 && u.indexOf(nom)===0)) porNombre.push({n:i+1, sinApellido:!p.apellidos.length});
+  }
+  return porNombre.length===1 && porNombre[0].sinApellido ? porNombre[0].n : null;
 }
 
 // Config espejo de la hoja "⚙️ Configuración"
@@ -854,9 +888,18 @@ const ISSS_LAB = 0.03;     // B18  ISSS que se le descuenta al empleado
 const AFP_LAB  = 0.0725;   // B20  AFP que se le descuenta al empleado
 const HORARIO  = "L-V: 06:30–16:30  /  S-D: 06:30–12:00";
 
-// Semana 1 = sábado 03/01/2026. Bloques cada 19 filas, empleados desde la fila 7.
-const ANIO       = 2026;
-const SEM1_UTC   = Date.UTC(2026,0,3);
+/* LAS SEMANAS LLEVAN SU AÑO. Antes el año 2026 estaba fijo: en enero de
+   2027 las semanas habrían salido como la 53, la 54…, en filas de la planilla
+   que no existen, y sumadas al libro de 2026.
+
+   Regla (la misma de 2026): la semana va de sábado a viernes y la semana 1
+   empieza el PRIMER SÁBADO de enero (en 2026, el 03/01). Una semana es del
+   año de su sábado: el jueves 1 y el viernes 2 de enero de 2026 son de la
+   última semana de 2025. Por dentro, una semana se guarda como AAAA·100 +
+   número (202652, 202701), para que la 1 de 2027 no se confunda con la 1 de
+   2026. Lo guardado antes (36, 37…) se lee como de 2026.
+   Bloques cada 19 filas, empleados desde la fila 7. */
+let ANIO = new Date().getFullYear();   // el año del libro que se está mirando
 const FILA_BASE  = 7;
 const PASO_FILA  = 19;
 const DIAS = ["SÁB","DOM","LUN","MAR","MIÉ","JUE","VIE"];
@@ -922,6 +965,11 @@ async function bajarOrden(){
         S.mapeo=Object.assign({}, MAPEO_DEFECTO, d.datos.mapeo);
         guardarMapeo();
       }
+      if(d.datos.porUsuario && typeof d.datos.porUsuario==='object' && typeof S!=='undefined'){
+        /* Lo de este equipo que el sitio no tenía, se suma (no se pierde). */
+        S.porUsuario=Object.assign({}, S.porUsuario, limpiarPorUsuario(d.datos.porUsuario));
+        guardarPorUsuario();
+      }
       /* Los viajes y bonos de cada semana: el que los apunta y el que
          imprime el recibo no suelen ser el mismo equipo. */
       if(d.datos.extras && typeof d.datos.extras==='object' && typeof S!=='undefined'){
@@ -981,18 +1029,34 @@ function pagoDeCerrada(r){
 }
 
 function semanasCerradas(){
-  return Object.keys(PLANILLA.semanas).map(Number).sort((a,b)=>a-b);
+  return Object.keys(PLANILLA.semanas).map(Number).map(semId)
+    .filter((s)=>semAnio(s)===ANIO).sort((a,b)=>a-b);
 }
-function estaCerrada(sem){ return !!PLANILLA.semanas[String(sem)]; }
+function estaCerrada(sem){ return !!PLANILLA.semanas[String(semId(sem))]; }
+
+/* Un libro por año, cada uno en su propio hueco del sitio: el de 2026 en
+   «planilla» (como siempre) y los siguientes en «planilla-2027», etc. Uno
+   solo para todos los años se llenaría en dos años. */
+function seccionPlanilla(anio){ return +anio===2026 ? 'planilla' : 'planilla-'+anio; }
+let planillaAnio = null;     // de qué año es el libro que hay en PLANILLA
+function normalizarPlanilla(p){
+  const out={};
+  for(const k of Object.keys((p&&p.semanas)||{})) out[String(semId(+k))]=p.semanas[k];
+  return Object.assign({}, p, {semanas:out});
+}
 
 async function bajarPlanilla(){
   const clave=claveDeSesion(); if(!clave) return false;
+  const anio=ANIO;
   try{
-    const r=await fetch('/api/config?que=planilla',{headers:{'x-fsj-clave':clave},cache:'no-store'});
+    const r=await fetch('/api/config?que='+seccionPlanilla(anio),{headers:{'x-fsj-clave':clave},cache:'no-store'});
     if(!r.ok) throw new Error('http '+r.status);
     const d=await r.json();
     if(!d || !d.ok) throw new Error('respuesta rara');
-    if(d.datos && d.datos.semanas && typeof d.datos.semanas==='object') PLANILLA=d.datos;
+    if(anio!==ANIO) return false;          // mientras tanto se cambió de año
+    PLANILLA = (d.datos && d.datos.semanas && typeof d.datos.semanas==='object')
+      ? normalizarPlanilla(d.datos) : { semanas:{} };
+    planillaAnio=anio;
     planillaEstado={comprobado:true, compartido:true, actualizado:d.actualizado||''};
     return true;
   }catch(e){
@@ -1006,7 +1070,7 @@ async function subirPlanilla(){
   if(!clave){ planillaEstado.compartido=false; return false; }
   try{
     const r=await fetch('/api/config',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({clave, que:'planilla', datos:PLANILLA})});
+      body:JSON.stringify({clave, que:seccionPlanilla(planillaAnio||ANIO), datos:PLANILLA})});
     const d=await r.json().catch(()=>null);
     if(!r.ok || !d || !d.ok) throw new Error((d&&d.error)||('http '+r.status));
     planillaEstado={comprobado:true, compartido:true, actualizado:d.actualizado||''};
@@ -1015,6 +1079,15 @@ async function subirPlanilla(){
     planillaEstado=Object.assign({},planillaEstado,{comprobado:true, compartido:false});
     return false;
   }
+}
+
+/* Los viajes y bonos de semanas de hace más de un año ya están en el libro
+   (la semana cerrada los guarda): no hace falta seguir mandándolos, y el
+   hueco del sitio para los ajustes es chico. */
+function extrasRecientes(){
+  const desde=new Date().getFullYear()-1, out={};
+  for(const k of Object.keys(S.extras||{})) if(semAnio(+k.split('|')[0])>=desde) out[k]=S.extras[k];
+  return out;
 }
 
 async function subirOrden(){
@@ -1026,7 +1099,8 @@ async function subirOrden(){
         datos:{dias:ORDEN.dias, verAlmuerzo:ORDEN.verAlmuerzo, verVentas:ORDEN.verVentas,
                empleados:EMPLEADOS,
                mapeo:(typeof S!=='undefined' && S.mapeo) ? S.mapeo : null,
-               extras:(typeof S!=='undefined' && S.extras) ? S.extras : null}})});
+               porUsuario:(typeof S!=='undefined' && S.porUsuario) ? S.porUsuario : null,
+               extras:(typeof S!=='undefined' && S.extras) ? extrasRecientes() : null}})});
     const d=await r.json().catch(()=>null);
     if(!r.ok || !d || !d.ok) throw new Error((d&&d.error)||('http '+r.status));
     ordenEstado={comprobado:true,compartido:true,por:d.por||'',actualizado:d.actualizado||''};
@@ -1049,6 +1123,7 @@ const S = {
      memoria y al recargar volvía a la tabla fija, así que asignar a alguien
      nuevo no servía de nada. */
   mapeo:cargarMapeo(),
+  porUsuario:cargarPorUsuario(),   // usuario del reloj -> nombre del empleado
   extras:cargarExtrasLocal(),   // "sem|nEmp" -> {viajes,bono,comision,otras}
   semanas:[],
   semana:null,
@@ -1068,15 +1143,26 @@ const secDe = t => { const m=/^(\d{1,2}):(\d{2})$/.exec((t||"").trim()); if(!m) 
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => (
   {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-function semanaDe(y,mo,d){ return Math.floor((Date.UTC(y,mo-1,d)-SEM1_UTC)/(7*86400000))+1; }
+const DIA_MS = 86400000;
+function primerSabado(anio){ const t=Date.UTC(anio,0,1); return t + ((6-new Date(t).getUTCDay()+7)%7)*DIA_MS; }
+function semanaDe(y,mo,d){
+  const t=Date.UTC(y,mo-1,d);
+  const sab=t - ((new Date(t).getUTCDay()+1)%7)*DIA_MS;     // el sábado que abre su semana
+  const anio=new Date(sab).getUTCFullYear();
+  return anio*100 + Math.floor((sab-primerSabado(anio))/(7*DIA_MS)) + 1;
+}
+/* De lo guardado antes de que las semanas llevaran año: eran de 2026. */
+function semId(sem){ sem=+sem; return sem>1000 ? sem : 2026*100+sem; }
+function semAnio(sem){ return Math.floor(semId(sem)/100); }
+function semNum(sem){ return semId(sem)%100; }
 function diaIdx(y,mo,d){ return (new Date(Date.UTC(y,mo-1,d)).getUTCDay()+1)%7; } // 0=sáb
-function fechaDeSemDia(sem,dia){ return new Date(SEM1_UTC + ((sem-1)*7+dia)*86400000); }
+function fechaDeSemDia(sem,dia){ return new Date(primerSabado(semAnio(sem)) + ((semNum(sem)-1)*7+dia)*DIA_MS); }
 function fmtDia(dt){ return pad(dt.getUTCDate())+"/"+pad(dt.getUTCMonth()+1); }
 function rangoSemana(sem){
   const a=fechaDeSemDia(sem,0), b=fechaDeSemDia(sem,6);
   return fmtDia(a)+" – "+fmtDia(b)+"/"+b.getUTCFullYear();
 }
-function filaExcel(sem){ return FILA_BASE + PASO_FILA*(sem-1); }
+function filaExcel(sem){ return FILA_BASE + PASO_FILA*(semNum(sem)-1); }
 
 /* Descarga: usa la capacidad del visor publicado si existe,
    y si no, la descarga normal del navegador (sitio propio / archivo local). */
@@ -1167,23 +1253,15 @@ function procesar(){
     grupos.get(k).push(r);
   }
 
-  const regs=[], adivinados=[];
+  const adivinados = resolverUsuarios(usuarios);
+  const regs=[];
   for(const arr of grupos.values()){
     arr.sort((a,b)=>a.sec-b.sec);
     const ded=[];
     for(const r of arr){ if(!ded.length || r.sec-ded[ded.length-1].sec >= dedupeMin*60) ded.push(r); }
 
     const p0=arr[0];
-    /* Sin asignar todavía: se intenta adivinar por el nombre del usuario. Si
-       sale, queda asignado de verdad —se guarda— y no vuelve a preguntarse. */
-    if(S.mapeo[p0.enNo]==null){
-      const adivinado = adivinarEmpleado(p0.nombre);
-      if(adivinado && !Object.values(S.mapeo).includes(adivinado)){
-        S.mapeo[p0.enNo]=adivinado;
-        adivinados.push({usuario:p0.nombre, enNo:p0.enNo, emp:adivinado});
-      }
-    }
-    const nEmp = S.mapeo[p0.enNo] ?? null;
+    const nEmp = S.mapeo[p0.enNo] ?? null;     // ya resuelto arriba (resolverUsuarios)
     const reg={
       enNo:p0.enNo, usuario:p0.nombre, dia:p0.dia,
       y:p0.y, mo:p0.mo, d:p0.d,
@@ -1238,14 +1316,24 @@ function procesar(){
   }
 
   if(adivinados.length){
-    guardarMapeo(); subirOrden();
+    guardarMapeo(); guardarPorUsuario();
+    /* Al sitio solo si ya se leyó lo que hay allá: si no, se mandaría la
+       lista de este equipo, que puede ser vieja, encima de la de todos. */
+    if(ordenEstado.comprobado) subirOrden();
     const vistos={};
     for(const a of adivinados){
       if(vistos[a.enNo]) continue; vistos[a.enNo]=1;
-      inc.push({t:"warn", tipo:"Usuario reconocido solo", quien:"EnNo "+a.enNo+" · "+a.usuario,
-        det:"Se asignó a "+pad(a.emp)+" · "+nomEmp(a.emp),
-        fix:"Se adivinó por el nombre del usuario. Si no es esa persona, "+
-            "cámbialo en «Usuarios del marcador» — queda guardado."});
+      if(a.via==='corregido'){
+        inc.push({t:"crit", tipo:"Usuario del reloj con otra persona asignada", quien:"EnNo "+a.enNo+" · "+a.usuario,
+          det:"Estaba en "+pad(a.antes)+" · "+nomEmp(a.antes)+"; por su nombre es "+pad(a.emp)+" · "+nomEmp(a.emp),
+          fix:"El reloj le cambió el número a este usuario (o se asignó mal). Se tomó la persona que dice "+
+              "su NOMBRE. Si no es así, corrígelo en «Usuarios del marcador»: queda guardado por nombre."});
+      }else{
+        inc.push({t:"warn", tipo:"Usuario reconocido solo", quien:"EnNo "+a.enNo+" · "+a.usuario,
+          det:"Se asignó a "+pad(a.emp)+" · "+nomEmp(a.emp),
+          fix:"Se reconoció por el nombre del usuario. Si no es esa persona, "+
+              "cámbialo en «Usuarios del marcador» — queda guardado."});
+      }
     }
   }
 
@@ -1254,8 +1342,63 @@ function procesar(){
 
   S.semanas=[...new Set(regs.map(r=>r.sem))].sort((a,b)=>a-b);
   if(!S.semanas.includes(S.semana)) S.semana = S.semanas[S.semanas.length-1] ?? null;
+  if(S.semana!=null && semAnio(S.semana)!==ANIO){ ANIO=semAnio(S.semana); bajarPlanilla().then(render); }
 
   sembrarCeldas();
+}
+
+/* ---------------- QUIÉN ES CADA USUARIO DEL RELOJ ----------------------
+   Antes se decidía SOLO por el número del usuario en el reloj (EnNo) y por
+   el número de fila del empleado. Las dos cosas cambian: el reloj puede
+   volver a numerar a la gente, y la lista se reordena. Así se cruzaron las
+   horas de Mario Díaz y Carlos Hernández: el número decía uno y el nombre
+   del usuario («mariod», «carlosh») decía otro, y ganaba el número.
+
+   Ahora manda el NOMBRE DEL USUARIO, que es lo que el reloj imprime en cada
+   marca, y se guarda contra el NOMBRE del empleado (no su fila):
+     1. si ese usuario ya está asignado a alguien (por nombre), ese;
+     2. si no, lo de antes por número de reloj, salvo que el nombre del
+        usuario diga claramente que es otra persona: entonces se toma la del
+        nombre y se avisa en rojo;
+     3. si no, se reconoce por el nombre («mariod» -> MARIO de DÍAZ).
+   Lo que se decide queda guardado por nombre y se comparte.            */
+function claveUsuario(t){ return sinTildes(t).replace(/ /g,""); }
+function numeroDeEmpleado(nombre){
+  const n=String(nombre||"").toUpperCase();
+  const i=EMPLEADOS.findIndex(e=>e.nombre.toUpperCase()===n);
+  return i>=0 ? i+1 : null;
+}
+function resolverUsuarios(usuarios){
+  const lista=[...usuarios.values()].sort((a,b)=>a.enNo-b.enNo);
+  const tomados=new Map();          // nEmp -> enNo
+  const hechos=[];
+  const asignar=(u,n)=>{ S.mapeo[u.enNo]=n; tomados.set(n,u.enNo); const k=claveUsuario(u.nombre); if(k) S.porUsuario[k]=EMPLEADOS[n-1].nombre; };
+  /* 1) Los que ya están por nombre: van primero, son lo más seguro. */
+  const quedan=[];
+  for(const u of lista){
+    const k=claveUsuario(u.nombre);
+    const n=k && S.porUsuario[k] ? numeroDeEmpleado(S.porUsuario[k]) : null;
+    if(n && !tomados.has(n)){ S.mapeo[u.enNo]=n; tomados.set(n,u.enNo); }
+    else quedan.push(u);
+  }
+  /* 2) y 3) El número de reloj de antes, revisado con el nombre; o el nombre solo. */
+  for(const u of quedan){
+    const porNumero = S.mapeo[u.enNo]!=null ? +S.mapeo[u.enNo] : null;
+    let adiv = adivinarEmpleado(u.nombre);
+    if(adiv && tomados.has(adiv)) adiv=null;
+    if(porNumero && adiv && adiv!==porNumero){
+      asignar(u, adiv);
+      hechos.push({usuario:u.nombre, enNo:u.enNo, emp:adiv, antes:porNumero, via:"corregido"});
+    }else if(porNumero && porNumero<=nEmpleados() && !tomados.has(porNumero)){
+      asignar(u, porNumero);
+    }else if(adiv){
+      asignar(u, adiv);
+      hechos.push({usuario:u.nombre, enNo:u.enNo, emp:adiv, via:"adivinado"});
+    }else{
+      S.mapeo[u.enNo]=null;
+    }
+  }
+  return hechos;
 }
 
 // Rellena el cuadro con lo detectado, respetando ediciones manuales previas
@@ -1355,7 +1498,7 @@ function pagoDe(nEmp, extrasFila){
 /* Los extras que se escriben a mano, por semana y empleado. Viven en el
    sitio igual que el orden del cuadro: si Diego apunta un viaje en la
    oficina, el recibo que se imprime en el mostrador ya lo trae. */
-function claveExtras(sem, nEmp){ return sem + "|" + nEmp; }
+function claveExtras(sem, nEmp){ return semId(sem) + "|" + nEmp; }
 function extrasDe(sem, nEmp){
   return S.extras[claveExtras(sem,nEmp)] || {viajes:0, bono:0, comision:0, otras:0, ventas:0};
 }
@@ -1390,11 +1533,12 @@ const horasTxt = n => (Math.round((+n||0)*100)/100).toFixed(2);
    6. RENDER
    ============================================================ */
 function render(){
+  const eb=$("#eyebrowAnio"); if(eb) eb.textContent="Ferretería San José · Planilla "+ANIO;
   renderTiles(); renderSelSemana(); renderGrid();
   renderMarcas(); renderInc(); renderMapeo(); renderStats();
   renderReporte(); renderPagos(); renderAnual(); pintarEmpleados(); renderPasos();
   $("#target").innerHTML = S.semana
-    ? "Semana "+pad(S.semana)+" · pegar en <b>C"+filaExcel(S.semana)+"</b> de «📅 Asistencia Anual»"
+    ? "Semana "+pad(semNum(S.semana))+" · pegar en <b>C"+filaExcel(S.semana)+"</b> de «📅 Asistencia Anual»"
     : "";
 }
 
@@ -1430,7 +1574,7 @@ function renderTiles(){
 
 function renderSelSemana(){
   const ops = S.semanas.map(s=>
-    '<option value="'+s+'"'+(s===S.semana?" selected":"")+'>Semana '+pad(s)+' · '+rangoSemana(s)+'</option>'
+    '<option value="'+s+'"'+(s===S.semana?" selected":"")+'>Semana '+pad(semNum(s))+' · '+rangoSemana(s)+'</option>'
   ).join("") || '<option>—</option>';
   /* Dos sitios donde elegir la semana —arriba y dentro del administrador—
      pero una sola semana: los dos muestran lo mismo. */
@@ -1443,6 +1587,7 @@ function cambiarSemana(s){
   S.semana = +s;
   S.celdas = new Map();
   sembrarCeldas();
+  if(semAnio(S.semana)!==ANIO){ ANIO=semAnio(S.semana); bajarPlanilla().then(render); }
   render();
 }
 
@@ -1729,7 +1874,9 @@ function altaDesdeMarcador(enNo, apodo){
   /* Un empleado, un usuario del marcador: si otro apuntaba ahí, se suelta. */
   for(const k of Object.keys(S.mapeo)) if(S.mapeo[k] === n && +k !== enNo) S.mapeo[k] = null;
   S.mapeo[enNo] = n;
-  guardarMapeo(); guardarEmpleados(); subirOrden();
+  const u = S.usuarios.get(enNo), ku = u ? claveUsuario(u.nombre) : "";
+  if(ku) S.porUsuario[ku] = nom;
+  guardarMapeo(); guardarPorUsuario(); guardarEmpleados(); subirOrden();
   pintarEmpleados();
   S.celdas = new Map(); procesar(); render();
   toast(nom + " es el N° " + pad(n) + ". Ponele el salario en «Empleados».");
@@ -1787,7 +1934,7 @@ function renderReporte(){
    + '<td class="num mono"><b>'+dinero(T.total)+'</b></td></tr>';
   tb.innerHTML=h+'</tbody>';
 
-  if(res) res.innerHTML='Semana '+pad(S.semana)+' · '+rangoSemana(S.semana)
+  if(res) res.innerHTML='Semana '+pad(semNum(S.semana))+' · '+rangoSemana(S.semana)
     + ' · <b>$'+dinero(T.total)+'</b> a pagar entre '
     + filas.filter(f=>f.diasLV+f.diasSD>0).length+' empleados';
 
@@ -1885,16 +2032,18 @@ function renderPagos(){
 
 /* ---------------- CERRAR Y REABRIR LA SEMANA ---------------------------- */
 async function cerrarSemana(sem){
+  /* El libro de SU año, aunque en pantalla se esté mirando otro. */
+  if(semAnio(sem)!==ANIO){ ANIO=semAnio(sem); PLANILLA={semanas:{}}; }
   const filas = planillaSemana(sem).filter(f => f.diasLV+f.diasSD>0 || f.bruto>0);
   if(!filas.length){ toast("Esa semana no tiene nada que cerrar."); return false; }
 
   const corta = semanaACorta(sem);
-  if(corta && !confirm("La semana "+pad(sem)+" está a medias en el archivo: "+
+  if(corta && !confirm("La semana "+pad(semNum(sem))+" está a medias en el archivo: "+
       "faltan "+corta.faltan.map(d=>DIAS[d]).join(", ")+".\n\n"+
       "Si la cerrás así, el libro del año va a quedar con esas horas de menos.\n"+
       "¿Cerrarla igual?")) return false;
 
-  if(estaCerrada(sem) && !confirm("La semana "+pad(sem)+" ya estaba cerrada.\n"+
+  if(estaCerrada(sem) && !confirm("La semana "+pad(semNum(sem))+" ya estaba cerrada.\n"+
       "¿Reemplazarla con lo que hay ahora en pantalla?")) return false;
 
   /* Se vuelve a traer el libro antes de tocarlo: si mientras tanto alguien
@@ -1910,20 +2059,21 @@ async function cerrarSemana(sem){
   };
   const ok = await subirPlanilla();
   renderAnual(); renderReporte(); renderPagos();
-  toast(ok ? "Semana "+pad(sem)+" cerrada y guardada en el sitio."
-           : "Semana "+pad(sem)+" cerrada, pero el sitio no respondió: "+
+  toast(ok ? "Semana "+pad(semNum(sem))+" cerrada y guardada en el sitio."
+           : "Semana "+pad(semNum(sem))+" cerrada, pero el sitio no respondió: "+
              "vuelve a cerrarla cuando haya conexión.");
   return ok;
 }
 
 async function reabrirSemana(sem){
-  if(!confirm("¿Volver a abrir la semana "+pad(sem)+"?\n"+
+  if(semAnio(sem)!==ANIO){ ANIO=semAnio(sem); PLANILLA={semanas:{}}; }
+  if(!confirm("¿Volver a abrir la semana "+pad(semNum(sem))+"?\n"+
     "Sale del libro del año hasta que la cierres otra vez.")) return;
   await bajarPlanilla();      // igual que al cerrar: no pisar lo de otro
   delete PLANILLA.semanas[String(sem)];
   const ok = await subirPlanilla();
   renderAnual(); renderReporte(); renderPagos();
-  toast(ok ? "Semana "+pad(sem)+" abierta de nuevo."
+  toast(ok ? "Semana "+pad(semNum(sem))+" abierta de nuevo."
            : "Abierta aquí, pero el sitio no respondió.");
 }
 
@@ -1955,11 +2105,18 @@ function renderAnual(){
   const est=$("#anualEstado");
 
   if(est){
-    est.innerHTML = cerradas.length
+    /* El libro es de un año: se elige cuál mirar. */
+    const hoy=new Date().getFullYear(), anios=[];
+    for(let a=Math.max(2026, hoy-3); a<=Math.max(hoy, ANIO); a++) anios.push(a);
+    const selAnio='<select id="selAnioLibro" style="margin-right:8px">'+anios.map(a=>
+      '<option value="'+a+'"'+(a===ANIO?' selected':'')+'>Libro '+a+'</option>').join('')+'</select>';
+    est.innerHTML = selAnio + (cerradas.length
       ? '<b>'+cerradas.length+'</b> semana'+(cerradas.length===1?'':'s')+' cerrada'+
         (cerradas.length===1?'':'s')+' en el sitio'+
         (planillaEstado.compartido ? '' : ' · <b>el sitio no respondió</b>, esto es solo de este equipo')
-      : 'Todavía no hay ninguna semana cerrada.';
+      : 'Todavía no hay ninguna semana cerrada en '+ANIO+'.');
+    const sa=$("#selAnioLibro");
+    if(sa) sa.addEventListener("change", ()=>{ ANIO=+sa.value; PLANILLA={semanas:{}}; bajarPlanilla().then(render); render(); });
   }
 
   const btn=$("#btnCerrar");
@@ -1967,8 +2124,8 @@ function renderAnual(){
     if(S.semana==null){ btn.disabled=true; btn.textContent="Cerrar la semana"; }
     else { btn.disabled=false;
       btn.textContent = estaCerrada(S.semana)
-        ? "Volver a cerrar la semana "+pad(S.semana)
-        : "Cerrar la semana "+pad(S.semana); }
+        ? "Volver a cerrar la semana "+pad(semNum(S.semana))
+        : "Cerrar la semana "+pad(semNum(S.semana)); }
   }
 
   if(!cerradas.length){
@@ -1997,7 +2154,7 @@ function renderAnual(){
     for(const k of Object.keys(G)) G[k]+=t[k];
 
     const cuando = String(b.cerrada||'').slice(0,10).split('-').reverse().join('/');
-    h+='<tr><td class="mono">'+pad(sem)+'</td><td class="mono">'+esc(b.rango||rangoSemana(sem))+'</td>'
+    h+='<tr><td class="mono">'+pad(semNum(sem))+'</td><td class="mono">'+esc(b.rango||rangoSemana(sem))+'</td>'
      + '<td class="num">'+fs.length+'</td>'
      + '<td class="num">'+t.dias+'</td>'
      + '<td class="num mono">'+horasTxt(t.horas)+'</td>'
@@ -2159,7 +2316,7 @@ function papelTotal(sem){
   const filas=planillaSemana(sem), T=totalesDe(filas);
   let h='<div class="imp-hoja">'
    + '<div class="imp-cab"><div><h1>FERRETERÍA SAN JOSÉ · PLANILLA SEMANAL</h1>'
-   + '<div class="sub">Semana '+pad(sem)+' · '+rangoSemana(sem)+'</div></div>'
+   + '<div class="sub">Semana '+pad(semNum(sem))+' · '+rangoSemana(sem)+'</div></div>'
    + '<div class="sub">Impreso '+hoyTxt()+(quienImprime()?' · '+esc(quienImprime()):'')+'</div></div>'
    + '<table class="imp-tab"><thead><tr>'
    + '<th>N°</th><th>Nombre</th><th>Fijo</th><th class="num">Días L–V</th><th class="num">Días S–D</th>'
@@ -2224,7 +2381,7 @@ function papelRecibos(sem){
     enHoja++;
     h+='<div class="recibo">'
      + '<div class="r-tit">FERRETERÍA SAN JOSÉ — RECIBO DE PAGO</div>'
-     + '<div class="r-sub">Semana '+pad(sem)+' · '+rangoSemana(sem)+'</div>'
+     + '<div class="r-sub">Semana '+pad(semNum(sem))+' · '+rangoSemana(sem)+'</div>'
      + '<div class="r-emp"><span><b>Empleado:</b> '+esc(f.nombre)+'</span>'
      +   '<span><b>Cargo:</b> '+esc(f.ficha.cargo||"—")+'</span>'
      +   '<span><b>N°</b> '+pad(f.n)+'</span></div>'
@@ -2311,7 +2468,7 @@ function papelAnual(){
 
   /* Qué semanas faltan por cerrar: es lo primero que se mira al archivar. */
   const faltan=[];
-  for(let s=cerradas[0]; s<=cerradas[cerradas.length-1]; s++) if(!estaCerrada(s)) faltan.push(pad(s));
+  for(let s=cerradas[0]; s<=cerradas[cerradas.length-1]; s++) if(!estaCerrada(s)) faltan.push(pad(semNum(s)));
   h+='<div class="imp-nota">Horario '+HORARIO+'. Hora extra $'+dinero(VAL_HORA_EXTRA)
    + '. ISSS 3% y AFP 7.25% solo al personal fijo. Cada semana se guardó con el salario '
    + 'que la persona tenía esa semana.'
@@ -2356,7 +2513,7 @@ function exportarAnual(){
     const b=PLANILLA.semanas[String(sem)];
     const fs=b.filas.map(pagoDeCerrada);
     merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:17}});
-    aoa.push(["  ▶  SEMANA "+pad(sem)+"  –  "+(b.rango||rangoSemana(sem))]);
+    aoa.push(["  ▶  SEMANA "+pad(semNum(sem))+"  –  "+(b.rango||rangoSemana(sem))]);
     aoa.push(CAB.slice());
     const T={dLV:0,dSD:0,base:0,ex:0,exi:0,vi:0,bo:0,co:0,is:0,af:0,ot:0,td:0,tt:0};
     for(const f of fs){
@@ -2403,11 +2560,11 @@ function exportarAnual(){
     const b=PLANILLA.semanas[String(s)];
     if(b){
       const fs=b.filas.map(pagoDeCerrada);
-      r3.push([s, b.rango||rangoSemana(s), "Cerrada", fs.length,
+      r3.push([semNum(s), b.rango||rangoSemana(s), "Cerrada", fs.length,
         c2(fs.reduce((a,f)=>a+f.total,0)),
         String(b.cerrada||'').slice(0,10), b.por||""]);
     }else{
-      r3.push([s, rangoSemana(s), "SIN CERRAR", "", "", "", ""]);
+      r3.push([semNum(s), rangoSemana(s), "SIN CERRAR", "", "", "", ""]);
     }
   }
   const ws3=XLSX.utils.aoa_to_sheet(r3);
@@ -2425,7 +2582,7 @@ function exportarAnual(){
   XLSX.utils.book_append_sheet(wb, ws4, "Empleados");
 
   const buf=XLSX.write(wb,{bookType:"xlsx", type:"array"});
-  guardar("Planilla_FSJ_"+ANIO+"_hasta_Sem"+pad(ultima)+".xlsx",
+  guardar("Planilla_FSJ_"+ANIO+"_hasta_Sem"+pad(semNum(ultima))+".xlsx",
     new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
 }
 
@@ -2452,7 +2609,7 @@ function celdaHora(t){
 function exportarXLSX(){
   if(S.semana==null){ toast("Cargá primero un archivo del marcador."); return; }
   const wb=XLSX.utils.book_new();
-  const sem=pad(S.semana), rango=rangoSemana(S.semana), fila=filaExcel(S.semana);
+  const sem=pad(semNum(S.semana)), rango=rangoSemana(S.semana), fila=filaExcel(S.semana);
 
   /* --- Hoja 1: bloque listo para pegar --- */
   /* Sale en el MISMO orden en que quedó el cuadro —días y empleados—, que es
@@ -2539,7 +2696,7 @@ function exportarXLSX(){
   XLSX.utils.book_append_sheet(wb, ws4, "Incidencias");
 
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
-  guardar("Asistencia_FSJ_Sem"+sem+"_2026.xlsx",
+  guardar("Asistencia_FSJ_Sem"+sem+"_"+semAnio(S.semana)+".xlsx",
           new Blob([buf], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
 }
 
@@ -2628,11 +2785,11 @@ engancharExtras("#tblPagos");
 
 $("#btnImpTotal").addEventListener("click", ()=>{
   if(S.semana==null) return toast("Cargá primero un archivo del marcador.");
-  imprimir(papelTotal(S.semana), true, "Reporte de la semana "+pad(S.semana));
+  imprimir(papelTotal(S.semana), true, "Reporte de la semana "+pad(semNum(S.semana)));
 });
 $("#btnImpRecibos").addEventListener("click", ()=>{
   if(S.semana==null) return toast("Cargá primero un archivo del marcador.");
-  imprimir(papelRecibos(S.semana), false, "Recibos de la semana "+pad(S.semana));
+  imprimir(papelRecibos(S.semana), false, "Recibos de la semana "+pad(semNum(S.semana)));
 });
 
 /* Cerrar la semana: desde el reporte —que es donde se revisa— y desde el
@@ -2674,14 +2831,22 @@ $("#mapGrid").addEventListener("change", e=>{
   const en=+sel.dataset.en, v=sel.value?+sel.value:null;
   for(const [k,val] of Object.entries(S.mapeo)) if(val===v && +k!==en) S.mapeo[k]=null;
   S.mapeo[en]=v;
-  guardarMapeo();                 // que no se pierda al recargar
+  /* Y por NOMBRE del usuario, que es lo que manda (ver resolverUsuarios). */
+  const u=S.usuarios.get(en), ku=u ? claveUsuario(u.nombre) : "";
+  if(ku){
+    if(v){
+      for(const k of Object.keys(S.porUsuario)) if(k!==ku && S.porUsuario[k]===nomEmp(v)) delete S.porUsuario[k];
+      S.porUsuario[ku]=nomEmp(v);
+    } else delete S.porUsuario[ku];
+  }
+  guardarMapeo(); guardarPorUsuario();   // que no se pierda al recargar
   subirOrden();                   // y que lo vean los demás equipos
   S.celdas=new Map(); procesar(); render();
   toast(v?"Asignado a "+nomEmp(v)+".":"Sin asignar.");
 });
 $("#btnMapSave").addEventListener("click", ()=>{
   const data={ ferreteria:"San José", version:1, generado:new Date().toISOString(),
-    empleados:EMPLEADOS, mapeo:S.mapeo };
+    empleados:EMPLEADOS, mapeo:S.mapeo, porUsuario:S.porUsuario };
   guardar("mapeo-marcador-fsj.json", JSON.stringify(data,null,2));
 });
 $("#btnMapLoad").addEventListener("click", ()=>$("#mapInput").click());
@@ -2693,6 +2858,7 @@ $("#mapInput").addEventListener("change", e=>{
       const d=JSON.parse(String(fr.result));
       if(!d || typeof d.mapeo!=="object") throw 0;
       S.mapeo=Object.assign({}, MAPEO_DEFECTO, d.mapeo);
+      if(d.porUsuario) { S.porUsuario=Object.assign({}, S.porUsuario, limpiarPorUsuario(d.porUsuario)); guardarPorUsuario(); }
       S.celdas=new Map(); procesar(); render(); toast("Mapeo cargado.");
     }catch(_){ toast("Ese archivo no tiene un mapeo válido."); }
   };
@@ -2911,6 +3077,9 @@ $("#empLista").addEventListener("change", function(e){
   if(el.classList.contains("nom")){
     const nom = el.value.trim().toUpperCase();
     if(!nom){ el.value = EMPLEADOS[i].nombre; return toast("El nombre no puede quedar vacío."); }
+    const viejo = EMPLEADOS[i].nombre;
+    for(const k of Object.keys(S.porUsuario)) if(S.porUsuario[k] === viejo) S.porUsuario[k] = nom;
+    guardarPorUsuario();
     EMPLEADOS[i].nombre = nom;
     return empleadosCambiaron();     // el nombre sale en el cuadro y en el mapeo
   }

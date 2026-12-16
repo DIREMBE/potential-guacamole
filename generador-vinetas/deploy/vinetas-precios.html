@@ -277,12 +277,16 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
       <section class="card">
         <div class="card-head">
           <h2>Inventario</h2>
-          <span class="hint">El listado se carga solo desde el sitio · subir Excel es opcional (para actualizar)</span>
+          <span class="hint">El listado se carga solo desde el sitio</span>
         </div>
         <div class="card-body">
           <div class="inv-controls">
-            <label class="btn btn-secondary btn-sm" for="inv-file"><span class="ic">⬆</span> Actualizar inventario (Excel)</label>
-            <input id="inv-file" type="file" accept=".xlsx,.xls,.csv" style="display:none">
+            <!-- El Excel de FelTec ya no se carga aquí: esta carga tomaba el
+                 C. VENTA del reporte como precio (en 7 de cada 10 productos es
+                 el costo + IVA) y pisaba los precios puestos a mano, sin dejar
+                 revisar nada. Se carga en Análisis de inventario, donde se ve
+                 qué cambia antes de aplicarlo. -->
+            <a class="btn btn-secondary btn-sm" href="panel-inventario.html" title="El Excel de FelTec se carga en Análisis de inventario, donde se revisa antes de aplicar"><span class="ic">⬆</span> Actualizar inventario (Excel)</a>
             <button class="btn btn-ghost btn-sm" id="inv-changes" disabled title="Descarga el registro de cambios de precio (CSV)">Cambios de precio</button>
           </div>
           <p class="inv-stats" id="inv-stats">Cargando inventario…</p>
@@ -489,10 +493,11 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
 <!-- Estilo de página de impresión (tamaño @page) — lo actualiza app.js -->
 <style id="print-page-style"></style>
 
-<!-- Librerías desde CDN (jsDelivr) -->
-<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js"></script>
+<!-- Librerías guardadas en el sitio (antes venían de jsDelivr: si ese
+     servidor fallaba, no salían ni los códigos de barra ni el PDF). -->
+<script src="assets/vendor/jsbarcode-3.11.6.all.min.js"></script>
+<script src="assets/vendor/jspdf-2.5.2.umd.min.js"></script>
+<script src="assets/vendor/xlsx-0.18.5.mini.min.js"></script>
 <!-- El motor de inventario es el MISMO archivo para todas las páginas.
      Antes esta página llevaba su propia copia y se quedaba atrás: cargaba
      un Excel con reglas viejas sobre la misma base y borraba precios ya
@@ -1345,7 +1350,7 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
   }
 
   function wireInvPanel() {
-    const file = $('inv-file');
+    const file = $('inv-file');     // ya no está en la página (ver arriba): esto no hace nada
     if (file) file.addEventListener('change', async (e) => {
       const f = e.target.files && e.target.files[0];
       if (!f) return;

@@ -37,8 +37,6 @@ netlify/functions/       Funciones del servidor: entrada de empleados, fotos,
 sincronia.js             La barra de arriba de las pantallas internas, con el
                          único botón Guardar.
 cargando.js              NUEVO · La pantalla de carga (muro de bloques).
-recuperar-fotos.js       TEMPORAL · Sube al sitio las fotos que se quedaron
-                         guardadas en un equipo. Ver «Fotos varadas» abajo.
 inventario-admin.html    NUEVO · Precios, fotos, historial y actualización con
                          revisión de discrepancias. (Interno)
 cargar-archivos.html     NUEVO · Ventana para cargar los Excel y revisar uno por
@@ -72,14 +70,46 @@ LEEME-TABLERO.md         NUEVO · Guía corta del tablero para los empleados.
 reparar-productos.html   NUEVO · REPARAR PRODUCTOS CRUZADOS: encuentra los
                          productos que quedaron con la foto o el precio de
                          otro y los separa sin perder nada.
-assets/vendor/           NUEVO · React, que antes se bajaba de un servidor
-                         ajeno (unpkg.com). Ahora viaja dentro del sitio: si
-                         ese servidor falla, la portada ya no queda en blanco.
+assets/vendor/           Librerías guardadas en el sitio (antes venían de
+                         servidores ajenos): React, SheetJS (Excel), JsBarcode
+                         y jsPDF. Licencias en assets/vendor/LICENCIAS.txt.
 ```
 
 ---
 
 ## Qué cambió en esta versión
+
+### Diciembre: auditoría, marcador, listados y fotos
+
+La auditoría completa está en `generador-vinetas/AUDITORIA-DIC-2026.md` (fuera de
+la carpeta `deploy`: no se sube).
+
+- **Marcador y planilla — urgente antes de enero.** Tenía el año 2026 fijo: desde
+  el 2 de enero las semanas habrían salido como la 53, 54… Ahora cada semana lleva
+  su año, enero abre la **semana 01** y cada año tiene su **libro** aparte (se
+  elige arriba de la tabla del libro). Lo de 2026 se sigue leyendo igual.
+- **Marcador: ya no confunde a la gente.** Antes asignaba por el número del reloj
+  y la fila de la lista; si el reloj renumeraba o la lista se reordenaba, las horas
+  de Mario Díaz caían en Carlos Hernández. Ahora manda el **nombre del usuario del
+  reloj** («mariod», «carlosh»), guardado contra el nombre del empleado y
+  compartido entre equipos. Si lo de antes contradice el nombre, sale en rojo en
+  «Incidencias». Y reconoce apodos de quien no tiene apellido en la lista.
+- **Listados de productos.** En «Actualizar con un archivo» se puede subir un
+  listado actualizado con **código de barras y descripción**: el código va al
+  producto que ya existe aunque esté escrito un poco distinto (se confirma), los
+  dudosos se eligen, y solo lo nuevo se crea. Un código no se repite en dos
+  productos.
+- **Altas desde el Excel:** el aviso dice cuántas quedaron sin precio (de baja) y
+  dónde buscarlas.
+- **Fotos:** se retiró «recuperar fotos varadas» (volvía a subir fotos viejas a
+  productos que ya eran otros). Cada foto guarda con qué producto se subió, y
+  *Reparar productos cruzados* lo usa para encontrar sola las que quedaron mal.
+- **El Excel de FelTec se carga en un solo lugar:** Análisis de inventario. El
+  botón de Viñetas lleva ahí (antes cargaba el C. VENTA como precio sin revisar).
+- **Panel de empleados agrupado por proceso**, con una guía de qué archivo va
+  dónde. Las pantallas viejas siguen abriendo, con un aviso de a dónde ir.
+- **Sin librerías de servidores ajenos**, y el catálogo del cliente ya no baja la
+  de Excel (~250 KB menos por visita).
 
 ### 🛠 Productos con la foto o el precio de otro (urgente, octubre)
 
@@ -1011,29 +1041,14 @@ con el aviso, y al subirles una foto el sistema te lo recuerda.
 
 ---
 
-## Fotos varadas en un equipo (herramienta temporal)
+## Fotos que se quedaron en un equipo
 
-Al guardar una foto, el sistema la guarda en el equipo y enseguida la sube al
-sitio. Si la subida falla —porque en ese momento la función de fotos no estaba
-en línea, o faltaba la clave— **la foto se queda solo en ese equipo**. No se
-pierde, pero no la ve nadie más.
-
-Eso ya pasó una vez: 40 fotos llegaron al sitio y otras se quedaron atrás sin
-que nadie se enterara, porque el panel decía «Foto guardada» igual. Ese mensaje
-ya está corregido: ahora, si la foto no llega al sitio, lo dice.
-
-Para recuperar las que quedaron atrás, `recuperar-fotos.js` compara las fotos
-de ese equipo con las del sitio y ofrece subir las que faltan. Aparece solo en
-**Inventario y catálogo**, y solo si hay algo que subir. Hay que abrirlo **en
-cada equipo** donde se hayan tomado fotos.
-
-> **Es temporal.** Cuando ya no queden fotos varadas, se quita así:
-> 1. borrar el archivo `recuperar-fotos.js`;
-> 2. borrar la línea `<script src="recuperar-fotos.js"></script>` de
->    `inventario-admin.html`.
->
-> Nada más. No toca `inventario.js` ni ningún otro archivo — está hecho aparte
-> justamente para que quitarlo no pueda romper nada.
+Si al guardar una foto el sitio no responde, la foto queda en ese equipo y la
+barra de arriba lo cuenta: **Guardar** la sube después. Antes había además una
+herramienta temporal («recuperar fotos varadas») que se **retiró en diciembre**:
+subía cualquier foto vieja de un equipo aunque ese ITEM ya fuera otro producto, y
+así se cruzaban fotos. Guardar ya no sube una foto si el producto cambió desde que
+se tomó; esas se revisan en *Reparar productos cruzados*.
 
 ---
 

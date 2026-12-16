@@ -75,6 +75,14 @@ const SECCIONES = { marcador: 60 * 1024, planilla: 400 * 1024, equivalencias: 12
 /* Las marcas de la franja del catalogo (nombre y logo) y los productos
    agrupados por medida tambien: el catalogo los necesita para pintarse. */
 const PUBLICAS = ['combos', 'equivalencias', 'marcas', 'variantes'];
+/* El libro de cada año tiene su propio hueco: «planilla» es el de 2026 y
+   los siguientes van en «planilla-2027», «planilla-2028»… Uno solo para
+   todos los años se llenaria en dos. */
+function topeDe(que) {
+  if (Object.prototype.hasOwnProperty.call(SECCIONES, que)) return SECCIONES[que];
+  if (/^planilla-20\d{2}$/.test(String(que || ''))) return SECCIONES.planilla;
+  return 0;
+}
 const MAX_SECCION = 60 * 1024;      // por defecto, para secciones sin tope propio
 const MAX_LARGO = 80;           // lo que cabe en un nombre de marca
 /* A casi todo le venden varios y se le compra al que mejor este en ese
@@ -174,8 +182,7 @@ export default async (req) => {
     }
 
     if (que) {
-      if (!Object.prototype.hasOwnProperty.call(SECCIONES, que))
-        return json({ ok: false, error: 'seccion desconocida' }, 400);
+      if (!topeDe(que)) return json({ ok: false, error: 'seccion desconocida' }, 400);
       let s = null;
       try { s = await store.get('s/' + que, { type: 'json' }); } catch (e) {}
       /* En la lectura publica no va quien lo edito: el nombre del empleado
@@ -217,11 +224,10 @@ export default async (req) => {
 
   /* ---------------------- GUARDAR UNA SECCION --------------------------- */
   if (datos && datos.que) {
-    if (!Object.prototype.hasOwnProperty.call(SECCIONES, datos.que))
-      return json({ ok: false, error: 'seccion desconocida' }, 400);
+    if (!topeDe(datos.que)) return json({ ok: false, error: 'seccion desconocida' }, 400);
     const cuerpo = datos.datos;
     if (!cuerpo || typeof cuerpo !== 'object') return json({ ok: false, error: 'no vienen datos' }, 400);
-    const tope = SECCIONES[datos.que] || MAX_SECCION;
+    const tope = topeDe(datos.que) || MAX_SECCION;
     const texto = JSON.stringify(cuerpo);
     if (texto.length > tope) {
       return json({ ok: false, error: 'demasiado grande', maximo: tope }, 413);

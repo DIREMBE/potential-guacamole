@@ -111,6 +111,9 @@ td{padding:7px 8px;border-bottom:1px solid var(--s100);vertical-align:middle}
 </header>
 
 <div class="wrap">
+  <!-- Pantalla que se está retirando: lo mismo está en el panel. Sigue
+       abriendo para que nadie pierda un enlace guardado. -->
+  <div style="background:#fff7e6;border:1px solid #e8c37a;border-left:4px solid #F06030;border-radius:8px;padding:11px 14px;margin:0 0 14px;font-size:14px;line-height:1.5;color:#4a3a1a"><b>Esta pantalla se está retirando.</b> Lo mismo, y revisado antes de aplicarlo, está en <a href="panel-inventario.html" style="color:#d6481c;font-weight:700">Análisis de inventario</a> → «Actualizar con un archivo».</div>
 
   <!-- ¿esto se comparte o se queda en este equipo? (sincronia.js) -->
   <div id="sync-estado"></div>
@@ -165,7 +168,7 @@ td{padding:7px 8px;border-bottom:1px solid var(--s100);vertical-align:middle}
 
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js"></script>
+<script src="assets/vendor/xlsx-0.18.5.mini.min.js"></script>
 <script src="inventario.js"></script>
 <script src="sincronia.js"></script>
 <script>

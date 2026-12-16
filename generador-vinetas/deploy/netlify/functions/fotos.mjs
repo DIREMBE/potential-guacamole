@@ -26,6 +26,18 @@ import { getStore } from '@netlify/blobs';
 
 const STORE = 'fsj-fotos';
 const INDICE = '_indice';
+/* Con qué nombre de producto se subió cada foto. Va APARTE del índice: el
+   índice lo baja cada cliente del catálogo y no le hace falta. Sirve para
+   notar cuando un ITEM pasa a ser otro producto y su foto ya no es suya. */
+const NOMBRES = '_nombres';
+async function leerNombres(store) {
+  try { const n = await store.get(NOMBRES, { type: 'json' }); return (n && typeof n === 'object') ? n : {}; }
+  catch (e) { return {}; }
+}
+function nombreDe(req) {
+  try { return decodeURIComponent(String(req.headers.get('x-fsj-nombre') || '')).trim().slice(0, 100); }
+  catch (e) { return ''; }
+}
 const MAX_BYTES = 400 * 1024;   // una foto ya viene reducida a ~80 KB
 
 function json(body, status = 200, extra = {}) {
@@ -220,6 +232,10 @@ export default async (req, context) => {
       ponerCuantas(idx, a, deDe.length);
       ponerCuantas(idx, de, deA.length);
       await store.setJSON(INDICE, idx);
+      const ns = await leerNombres(store), nomDe = ns[de], nomA = ns[a];
+      if (nomDe) ns[a] = nomDe; else delete ns[a];
+      if (cambiar && nomA) ns[de] = nomA; else delete ns[de];
+      try { await store.setJSON(NOMBRES, ns); } catch (e) {}
       return json({ ok: true, de, a, modo: cambiar ? 'intercambiar' : 'mover',
                     fotosDe: deA.length, fotosA: deDe.length,
                     verDe: idx.ver[de] || '', verA: idx.ver[a] || '' });
@@ -235,6 +251,10 @@ export default async (req, context) => {
   try {
     /* ------------------------------- LEER ------------------------------- */
     if (req.method === 'GET') {
+      if (!item && url.searchParams.get('nombres') === '1') {
+        if (!autorizado(req)) return json({ error: 'no autorizado' }, 401);
+        return json({ ok: true, nombres: await leerNombres(store) });
+      }
       if (!item) {
         const idx = await leerIndice(store);
         return json(idx, 200, { 'cache-control': 'public, max-age=30' });
@@ -282,6 +302,8 @@ export default async (req, context) => {
       await store.set(claveFoto(item, pos), cuerpo);
       ponerCuantas(idx, item, Math.max(tiene, pos));
       await store.setJSON(INDICE, idx);
+      const nom = nombreDe(req);
+      if (nom) { const ns = await leerNombres(store); ns[item] = nom; try { await store.setJSON(NOMBRES, ns); } catch (e) {} }
       return json({ ok: true, item, n: pos, fotos: cuantas(idx, item), ver: idx.ver[item],
                     bytes: cuerpo.byteLength, total: idx.items.length });
     }
@@ -307,6 +329,7 @@ export default async (req, context) => {
       await store.delete(claveFoto(item, tiene));
       ponerCuantas(idx, item, tiene - 1);
       await store.setJSON(INDICE, idx);
+      if (tiene - 1 <= 0) { const ns = await leerNombres(store); if (ns[item]) { delete ns[item]; try { await store.setJSON(NOMBRES, ns); } catch (e) {} } }
       return json({ ok: true, item, fotos: tiene - 1, ver: idx.ver[item] || '',
                     total: idx.items.length });
     }

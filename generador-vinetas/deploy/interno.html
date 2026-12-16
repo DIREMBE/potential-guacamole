@@ -47,6 +47,16 @@
   .tool .go{align-self:flex-start;background:#F15930;color:#fff;font-weight:700;font-size:14px;padding:9px 16px;border-radius:8px}
   .tool:hover .go{background:#d6481c}
   footer{text-align:center;color:#5D7A95;font-size:12.5px;padding:28px 20px}
+  .grupo-t{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.08em;font-size:15px;color:#89A3BA;
+    margin:34px 0 14px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.08)}
+  .guia{background:#102A42;border:1px solid rgba(241,89,48,.35);border-radius:12px;padding:16px 20px;font-size:14.5px;line-height:1.55;color:#C9D7E4}
+  .guia ul{margin:8px 0 0;padding-left:18px}
+  .guia b{color:#EAF2F9}
+  .viejas{margin-top:34px;color:#98AEC3;font-size:14px}
+  .viejas summary{cursor:pointer;font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#89A3BA}
+  .viejas table{border-collapse:collapse;margin-top:6px}
+  .viejas td{padding:5px 12px 5px 0;vertical-align:top}
+  .viejas a{color:#F15930}
 /* El logo y el nombre llevan al inicio. Se hereda el color y se quita el
    subrayado para que se vea igual que antes, pero se pueda pulsar. */
 .brand-link{display:flex;align-items:center;gap:14px;text-decoration:none;
@@ -75,72 +85,38 @@
 
 <main>
   <h1 class="h">Herramientas del personal</h1>
-  <p class="sub">Todo el inventario se trabaja en una sola ventana: <b>Análisis de inventario</b>. Entra con tu clave personal: se pide una sola vez por sesión.</p>
+  <p class="sub">Entra con tu clave personal: se pide una sola vez por sesión. Las herramientas están agrupadas por lo que se hace con ellas.</p>
+
+  <!-- Qué archivo va dónde: un solo lugar para cada archivo. Antes el Excel
+       de FelTec se podía cargar en cuatro pantallas distintas, y cada una lo
+       aplicaba a su manera. -->
+  <div class="guia">
+    <b>¿Qué archivo va dónde?</b>
+    <ul>
+      <li><b>Reporte de inventario de FelTec</b> (.xlsx) y <b>listados de productos con código de barras</b> → Análisis de inventario, «Actualizar con un archivo».</li>
+      <li><b>ZIP de facturas (DTE)</b>, con el inventario y el Excel de ventas si lo tienes → Tablero de pedidos o de gerencia. Ahí no se guarda nada.</li>
+      <li><b>Exportación del marcador</b> (.txt) → Marcador y planilla.</li>
+    </ul>
+  </div>
+
+  <h2 class="grupo-t">Inventario y catálogo</h2>
   <div class="grid">
     <a class="tool" href="panel-inventario.html">
       <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span>
       <h2>Análisis de inventario</h2>
-      <p>Todo el trabajo de inventario en una sola pantalla: cargas el archivo, eliges qué se aplica con buscador, analizas errores y compras, ajustas precios, códigos, fotos y ofertas, y publicas. <b>Empieza aquí.</b></p>
-      <span class="go">Abrir →</span>
-    </a>
-    <a class="tool" href="/empleados/tablero/">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="8"/><rect x="10" y="7" width="4" height="13"/><rect x="17" y="3" width="4" height="17"/></svg></span>
-      <h2>Tablero de pedidos</h2>
-      <p>Arrastras el ZIP de facturas y el inventario de FelTec y te dice qué se está acabando y cuánto pedir, con descarga en Excel. Los archivos no salen de la computadora.</p>
-      <span class="go">Abrir →</span>
-    </a>
-    <a class="tool" href="/gerencia/tablero/" data-solo-admin hidden>
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#0070C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l3-4 3 3 5-7"/><circle cx="18" cy="7" r="1.5"/></svg></span>
-      <h2>Tablero de gerencia</h2>
-      <p>Lo mismo que el de pedidos más ventas, márgenes, precios por producto, clientes y la revisión de los datos de FelTec. Solo administración.</p>
-      <span class="go">Abrir →</span>
-    </a>
-    <a class="tool" href="reparar-productos.html">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>
-      <h2>Reparar productos cruzados</h2>
-      <p>¿Un producto del catálogo tiene la foto o el precio de otro? Aquí se encuentran y se separan sin perder la foto, el precio ni la ficha.</p>
+      <p>Todo el inventario en una pantalla: cargas el Excel de FelTec o un listado de productos, eliges qué se aplica, revisas errores y compras, ajustas precios, códigos, fotos y ofertas, y guardas. <b>Empieza aquí.</b></p>
       <span class="go">Abrir →</span>
     </a>
     <a class="tool" href="vinetas-precios.html">
       <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v5l8 8 6-6-8-8H3z"/><line x1="7.5" y1="7.5" x2="7.51" y2="7.5"/><path d="M20 10l1.5 1.5-6 6"/></svg></span>
       <h2>Viñetas de precio</h2>
-      <p>Crea e imprime etiquetas de precio con código de barras. Conectadas al inventario: busca por nombre o escanea, y actualiza precios en vivo.</p>
+      <p>Crea e imprime etiquetas de precio con código de barras. Busca por nombre o escanea; toma los precios del inventario.</p>
       <span class="go">Abrir →</span>
     </a>
-    <a class="tool" href="conversor-marcador.html">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>
-      <h2>Conversor del marcador</h2>
-      <p>Convierte la exportación del marcador biométrico en el cuadro semanal de asistencia, listo para pegar en la planilla. La lista de empleados se edita aquí mismo.</p>
-      <span class="go">Abrir →</span>
-    </a>
-    <a class="tool" href="cargar-archivos.html" hidden>
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
-      <h2>Cargar archivos</h2>
-      <p>Sube el reporte de FelTec o la hoja de conteo. Te muestra qué cambiaría —precios, altas, bajas, códigos de barra— y tú decides qué se aplica.</p>
-      <span class="go">Abrir →</span>
-    </a>
-    <a class="tool" href="administrar-productos.html" hidden>
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 8.4a2 2 0 0 0 0-2.8l-2.2-2.2a2 2 0 0 0-2.8 0L3 16v5h5z"/><line x1="14" y1="5" x2="19" y2="10"/></svg></span>
-      <h2>Administrar productos</h2>
-      <p>Crear, dar de baja o reactivar. Poner precios a los que vienen en cero y armar promociones con precio tachado y descuento.</p>
-      <span class="go">Abrir →</span>
-    </a>
-    <a class="tool" href="inventario-admin.html" hidden>
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/></svg></span>
-      <h2>Inventario y catálogo</h2>
-      <p>Cambia precios (se ven al instante), sube fotos de producto, revisa el historial de cambios y actualiza el inventario revisando discrepancias.</p>
-      <span class="go">Abrir →</span>
-    </a>
-        <a class="tool" href="analisis-inventario.html" hidden>
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l3-4 3 3 5-7"/></svg></span>
-      <h2>Análisis de inventario</h2>
-      <p>Lee el reporte de FelTec y te muestra métricas del negocio y los posibles errores del inventario: existencias imposibles, negativas, productos sin precio y ventas bajo costo.</p>
-      <span class="go">Abrir →</span>
-    </a>
-    <a class="tool" href="calculadora-fletes.html">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#0070C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h4V5H2v12h3"/><path d="M14 8h4l3 3v6h-3"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="17.5" cy="17.5" r="1.5"/></svg></span>
-      <h2>Calculadora de fletes</h2>
-      <p>Cotiza el costo de flete por destino y temporada, con ayudantes, tiempo de espera y paradas adicionales.</p>
+    <a class="tool" href="reparar-productos.html">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>
+      <h2>Reparar productos cruzados</h2>
+      <p>¿Un producto del catálogo tiene la foto o el precio de otro? Aquí se encuentran y se separan sin perder la foto, el precio ni la ficha. También vincula lo creado aquí con su ITEM de FelTec.</p>
       <span class="go">Abrir →</span>
     </a>
     <a class="tool" href="catalogo.html" target="_blank">
@@ -151,15 +127,54 @@
     </a>
   </div>
 
-  <details style="margin-top:28px;color:#98AEC3;font-size:14px">
-    <summary style="cursor:pointer;font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#89A3BA">Pantallas viejas del inventario</summary>
-    <p style="line-height:1.6;margin:12px 0 8px">Siguen funcionando igual que antes, pero todo lo que hacían ya está dentro de Análisis de inventario.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:10px">
-      <a href="analisis-inventario.html" style="color:#F15930">Análisis anterior (historial de informes)</a> ·
-      <a href="administrar-productos.html" style="color:#F15930">Administrar productos</a> ·
-      <a href="inventario-admin.html" style="color:#F15930">Fotos, historial y destacados</a> ·
-      <a href="cargar-archivos.html" style="color:#F15930">Cargar archivos</a>
-    </div>
+  <h2 class="grupo-t">Ventas y pedidos</h2>
+  <div class="grid">
+    <a class="tool" href="/empleados/tablero/">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="8"/><rect x="10" y="7" width="4" height="13"/><rect x="17" y="3" width="4" height="17"/></svg></span>
+      <h2>Tablero de pedidos</h2>
+      <p>Arrastras el ZIP de facturas y el inventario de FelTec y te dice qué se está acabando y cuánto pedir, con descarga en Excel. Los archivos no salen de la computadora.</p>
+      <span class="go">Abrir →</span>
+    </a>
+    <a class="tool" href="/gerencia/tablero/" data-solo-admin hidden>
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#0070C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l3-4 3 3 5-7"/><circle cx="18" cy="7" r="1.5"/></svg></span>
+      <h2>Tablero de gerencia</h2>
+      <p>Lo mismo que el de pedidos más ventas, márgenes, precios, clientes, <b>vendedores</b> y la revisión de los datos de FelTec. Solo administración.</p>
+      <span class="go">Abrir →</span>
+    </a>
+  </div>
+
+  <h2 class="grupo-t">Personal</h2>
+  <div class="grid">
+    <a class="tool" href="conversor-marcador.html">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#F15930" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>
+      <h2>Marcador y planilla</h2>
+      <p>Convierte la exportación del marcador biométrico en el cuadro semanal de asistencia, saca el reporte y los recibos, y lleva el libro de la planilla de cada año.</p>
+      <span class="go">Abrir →</span>
+    </a>
+  </div>
+
+  <h2 class="grupo-t">Otras herramientas</h2>
+  <div class="grid">
+    <a class="tool" href="calculadora-fletes.html">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#0070C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h4V5H2v12h3"/><path d="M14 8h4l3 3v6h-3"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="17.5" cy="17.5" r="1.5"/></svg></span>
+      <h2>Calculadora de fletes</h2>
+      <p>Cotiza el costo de flete por destino y temporada, con ayudantes, tiempo de espera y paradas adicionales.</p>
+      <span class="go">Abrir →</span>
+    </a>
+  </div>
+
+  <!-- Las pantallas de antes siguen abriendo (nadie pierde un enlace), pero
+       ya no se ofrecen: lo que hacían está en Análisis de inventario y tener
+       dos caminos para lo mismo es como se cruzan las cosas. -->
+  <details class="viejas">
+    <summary>Pantallas anteriores (se están retirando)</summary>
+    <p>Siguen abriendo, pero lo que hacían ya está en <b>Análisis de inventario</b>:</p>
+    <table>
+      <tr><td><a href="cargar-archivos.html">Cargar archivos</a></td><td>→ «Actualizar con un archivo»</td></tr>
+      <tr><td><a href="administrar-productos.html">Administrar productos</a></td><td>→ «Ajustar» (precios, ofertas, bajas, crear un producto)</td></tr>
+      <tr><td><a href="inventario-admin.html">Fotos, historial y destacados</a></td><td>→ «Ajustar» → botón «Ficha» de cada producto</td></tr>
+      <tr><td><a href="analisis-inventario.html">Historial de informes</a></td><td>Todavía solo aquí: los errores que se repiten de un informe a otro.</td></tr>
+    </table>
   </details>
 </main>
 
