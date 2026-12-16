@@ -94,6 +94,14 @@ la carpeta `deploy`: no se sube).
   reloj** («mariod», «carlosh»), guardado contra el nombre del empleado y
   compartido entre equipos. Si lo de antes contradice el nombre, sale en rojo en
   «Incidencias». Y reconoce apodos de quien no tiene apellido en la lista.
+- **Marcador: cada empleado tiene su perfil con su usuario del reloj.** En
+  «Ficha de empleados» hay una casilla **«Usuario del reloj»** (`mariod`,
+  `carlosh`…). Ya viene llena con los usuarios del archivo AGL_001.TXT de
+  agosto–noviembre. Con eso cada archivo se reparte solo: el número que da el
+  reloj y el orden de la lista ya no importan. Si en el archivo sale alguien sin
+  perfil, desde «Usuarios del marcador» se le **crea el perfil** ahí mismo o se
+  marca **«No es empleado»** (el dueño, una prueba) y no vuelve a preguntar. Ver
+  «Trabajar solo con el archivo del marcador», más abajo.
 - **Listados de productos.** En «Actualizar con un archivo» se puede subir un
   listado actualizado con **código de barras y descripción**: el código va al
   producto que ya existe aunque esté escrito un poco distinto (se confirma), los
@@ -828,16 +836,36 @@ cargar ningún archivo**: dar de alta a alguien o corregirle el salario no
 obliga a bajar el marcador primero. Tiene cuatro apartados.
 
 **Ficha de empleados.** La lista de la planilla, en su orden. De cada uno:
-nombre, **salario semanal**, cargo, si es **fijo** (solo al fijo se le descuenta
-ISSS y AFP) y si es vendedor. Se agrega, se quita y se reordena desde ahí. Cada
-fila muestra además **qué usuario del marcador le está marcando**, o avisa en
-ámbar si no le marca nadie — esa persona se quedaría sin horas.
+nombre, **usuario del reloj**, **salario semanal**, cargo, si es **fijo** (solo
+al fijo se le descuenta ISSS y AFP) y si es vendedor. Se agrega, se quita y se
+reordena desde ahí. La casilla del usuario del reloj sale en rojo si está vacía;
+con un archivo cargado, avisa en ámbar a quien **no tiene marcas en el archivo**
+— esa persona se quedaría sin horas.
 
-**Usuarios del marcador.** El marcador guarda a la gente por código y apodo
-(`elvins`, `manuelb`); aquí se dice a qué empleado corresponde cada uno. Los que
-salen en rojo **no se exportan** y sus horas se pierden. Si aparece alguien que
-todavía no está en la planilla, **«Darlo de alta»** lo crea y lo asigna de una
-vez.
+**Usuarios del marcador.** Cada usuario que trae el archivo, con la persona que
+le toca. Los que salen en rojo **no tienen perfil** y sus horas no se exportan:
+**«Crear su perfil»** pide el nombre completo y lo crea con su usuario ya
+puesto; **«No es empleado»** lo deja fuera para siempre (se deshace con «Sí es
+empleado»). Elegir a la persona en la lista también le apunta el usuario en su
+ficha.
+
+**Trabajar solo con el archivo del marcador.**
+
+1. Carga el archivo del reloj (AGL_001.TXT). Cada usuario va a la persona que
+   tiene ese **usuario del reloj** en su ficha. No importa qué número le dé el
+   reloj ni en qué fila esté en la lista.
+2. Si en «Incidencias» o en la pestaña **Administrador** sale **«Usuario sin
+   perfil»** (un aviso por usuario, con cuántos días marcó), ve a «Usuarios del
+   marcador» y dale **«Crear su perfil»** o **«No es empleado»**.
+3. A un perfil nuevo complétale el **salario** en «Ficha de empleados». Si es
+   gente nueva, agrégale también sus filas al cuadro «📅 Asistencia Anual».
+4. Si alguien cambia de usuario en el reloj (o tiene dos), escríbelo en su
+   ficha, separado por coma: `mariod, mario2`. Un usuario no puede ser de dos
+   personas: la pantalla no lo deja.
+
+Todo esto se guarda **en el sitio** y lo ven todos los equipos. Las listas que
+ya estaban guardadas, sin usuarios, se completan solas la primera vez que se
+carga un archivo: cada ficha queda con el usuario que se le reconoció.
 
 **Pagos y descuentos.** Los viajes, el bono, la comisión y los adelantos de la
 semana, con el salario con el que se está calculando y lo que queda a pagar al

@@ -238,7 +238,7 @@ input.t.bad{background:var(--crit-wash); box-shadow:inset 2px 0 0 var(--crit-edg
 /* ---------- mapping ---------- */
 /* Ancho de sobra: aquí se confirma QUIÉN es cada quien, y un nombre cortado
    a «05 · HERN…» no sirve para confirmar nada. */
-.mapgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(470px,1fr)); gap:9px}
+.mapgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(470px,100%),1fr)); gap:9px}
 .maprow{display:flex; align-items:center; gap:10px; padding:9px 11px; background:var(--surface-2);
   border:1px solid var(--line-soft); border-radius:var(--radius); border-left:2px solid var(--line)}
 .maprow.unassigned{border-left-color:var(--crit-edge); background:var(--crit-wash)}
@@ -247,7 +247,13 @@ input.t.bad{background:var(--crit-wash); box-shadow:inset 2px 0 0 var(--crit-edg
 .maprow .usr{font-family:"IBM Plex Mono",monospace; font-size:13px; font-weight:500; flex:none; min-width:66px}
 .maprow select{flex:1; min-width:0; font-size:13px}
 .maprow .dias{font-size:12px; color:var(--muted); flex:none; min-width:58px}
-.maprow button.alta{flex:none; white-space:nowrap}
+.maprow button.alta, .maprow button.ign, .maprow button.noign{flex:none; white-space:nowrap}
+/* En el celular: usuario arriba, y la persona y los botones debajo a lo ancho. */
+@media (max-width:560px){
+  .maprow{flex-wrap:wrap}
+  .maprow select{flex:1 1 100%}
+  .maprow button.alta, .maprow button.ign{flex:1 1 auto}
+}
 
 /* ---------- sticky action bar ---------- */
 .actions{position:sticky; bottom:0; z-index:20; margin-top:18px;
@@ -292,6 +298,11 @@ h3.sec{font-family:"Barlow Condensed",sans-serif; text-transform:uppercase; lett
 .emp-fila .nom:focus{outline:none;border-color:var(--orange);background:var(--surface)}
 .emp-fila{flex-wrap:wrap}
 .emp-fila .ficha{display:flex;align-items:center;gap:8px;flex-shrink:0;font-size:12.5px;color:var(--muted)}
+.emp-fila input.usrreloj{width:150px;flex:none;border:1px solid var(--line);border-radius:var(--r);padding:5px 8px;
+  font-family:'IBM Plex Mono',monospace;font-size:12.5px;background:var(--surface)}
+.emp-fila input.usrreloj:placeholder-shown{border-color:var(--crit-edge, #d9534f)}
+.emp-fila input.usrreloj:focus{outline:none;border-color:var(--orange)}
+.emp-cab .usrreloj{width:150px;flex:none}
 .emp-fila .ficha label{display:flex;align-items:center;gap:3px;white-space:nowrap}
 .emp-fila .ficha input[type=number],.emp-fila .ficha input.cargo{
   border:1px solid var(--line);border-radius:var(--r);padding:5px 7px;font:inherit;font-size:13px;
@@ -330,6 +341,13 @@ h3.sec{font-family:"Barlow Condensed",sans-serif; text-transform:uppercase; lett
 .emp-cab .nom{flex:1;min-width:0}
 .emp-cab .acc{margin-left:auto}
 .emp-cab + .emp-lista{border-radius:0 0 var(--rl) var(--rl)}
+/* En el celular: el nombre a lo ancho, y debajo el usuario del reloj. */
+@media (max-width:560px){
+  .emp-cab{display:none}
+  .emp-cab + .emp-lista{border-radius:var(--rl)}
+  .emp-fila .nom{flex:1 1 calc(100% - 60px)}
+  .emp-fila input.usrreloj{flex:1 1 140px;width:auto}
+}
 
 /* --- REPORTE SEMANAL --- */
 .rep-acc{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -536,17 +554,23 @@ h3.sec{font-family:"Barlow Condensed",sans-serif; text-transform:uppercase; lett
           <br>El <b>salario semanal</b>, el cargo y si es <b>fijo</b> son los de la hoja
           «👥 Empleados» y son los que se usan para calcular el pago: al fijo se le
           descuenta ISSS y AFP, al que no, no. Todo se guarda <b>en el sitio</b>: lo ven
-          todos los equipos.</div>
+          todos los equipos.
+          <br>El <b>usuario del reloj</b> es el nombre corto con que marca en el reloj
+          (<span class="mono">mariod</span>, <span class="mono">carlosh</span>). Con eso
+          cada archivo se reparte solo: ya no importa el número que le dé el reloj ni
+          el orden de esta lista. Si alguien tiene dos, sepáralos con coma.</div>
         <div class="panel-pad">
           <div class="emp-add">
             <input type="text" id="empNuevo" placeholder="APELLIDOS, NOMBRES"
                    aria-label="Nombre del empleado nuevo" maxlength="60">
+            <input type="text" id="empNuevoUsr" placeholder="usuario del reloj (ej. mariod)" style="flex:0 1 220px;min-width:160px"
+                   aria-label="Usuario del reloj del empleado nuevo" maxlength="40">
             <button class="sm primary" id="btnEmpAdd">Agregar empleado</button>
             <button class="sm" id="btnEmpReset">Volver a la lista original</button>
           </div>
           <div id="empAviso"></div>
           <div class="emp-cab">
-            <span class="np">N°</span><span class="nom">Nombre en la planilla</span>
+            <span class="np">N°</span><span class="nom">Nombre en la planilla</span><span class="usrreloj">Usuario del reloj</span>
             <span class="ficha">Salario semanal · Cargo · Cotiza · Vende</span>
             <span class="acc">Orden</span>
           </div>
@@ -559,9 +583,11 @@ h3.sec{font-family:"Barlow Condensed",sans-serif; text-transform:uppercase; lett
         <div class="note"><b>Quién es quién.</b> El marcador guarda a la gente por
           código y por un nombre corto —<span class="mono">elvins</span>,
           <span class="mono">manuelb</span>—. Aquí se dice a qué empleado de la
-          planilla corresponde cada uno. Los que salen <b>en rojo</b> no se exportan
-          y sus horas se pierden. Lo asignado se guarda <b>en el sitio</b>: se hace
-          una vez y lo ven todos los equipos.</div>
+          planilla corresponde cada uno. Lo que elijas queda en la <b>ficha del
+          empleado</b> («Usuario del reloj», en Empleados), y desde ahí cada archivo
+          se reparte solo. Los que salen <b>en rojo</b> no tienen perfil: créaselo
+          aquí mismo, o márcalo «No es empleado» (el dueño, una prueba) y no vuelve
+          a preguntar. Se guarda <b>en el sitio</b> y lo ven todos los equipos.</div>
         <div class="panel-pad">
           <div style="display:flex; gap:8px; margin-bottom:13px; flex-wrap:wrap">
             <button class="sm" id="btnMapSave">Descargar mapeo</button>
@@ -655,24 +681,27 @@ h3.sec{font-family:"Barlow Condensed",sans-serif; text-transform:uppercase; lett
      fijo     si cotiza: solo a los fijos se les descuenta ISSS y AFP
      cargo    para el recibo
      vendedor si le toca comisión
+     usuario  su USUARIO EN EL RELOJ («mariod»). Es lo que el marcador imprime
+              en cada marca y lo que decide de quién son las horas. Puede
+              llevar varios separados por coma si alguien tiene dos.
 
    Estos son los que había al empezar; la lista de verdad vive en el sitio y
    se edita en pantalla. Si se borra, se vuelve a esta. */
 const EMPLEADOS_INICIALES = [
-  {nombre:"BENITEZ GRANADOS, VICTOR MANUEL",    fijo:true, salario:105, cargo:"Despachador", vendedor:false},
-  {nombre:"DIAZ CONTRERAS, JUAN CARLOS",        fijo:true, salario:175, cargo:"Motorista",   vendedor:false},
-  {nombre:"GOMEZ URQUILLA, WILLIAM ROLANDO",    fijo:true, salario:119, cargo:"Vendedor",    vendedor:true},
-  {nombre:"GONZALEZ HERNANDEZ, CESAR JEOVANY",  fijo:true, salario:112, cargo:"Vendedor",    vendedor:true},
-  {nombre:"HERNANDEZ, CARLOS FRANCISCO",        fijo:true, salario:119, cargo:"Despachador", vendedor:false},
-  {nombre:"MARTINEZ DIAZ, MARIO JAVIER",        fijo:true, salario:119, cargo:"Motorista",   vendedor:false},
-  {nombre:"RUBIO HERNANDEZ, MARCOS ANTONIO",    fijo:true, salario:112, cargo:"Despachador", vendedor:false},
-  {nombre:"SORTO CANALES, ELVIN ORLANDO",       fijo:true, salario:112, cargo:"Despachador", vendedor:false},
-  {nombre:"VILLATORO HERNANDEZ, SERGIO JAVIER", fijo:true, salario:112, cargo:"Vendedor",    vendedor:true},
-  {nombre:"VILLATORO SAENZ, JEOVANY MISAEL",    fijo:true, salario:112, cargo:"Despachador", vendedor:false},
-  {nombre:"ILDER STEVEN",                       fijo:true, salario:105, cargo:"Despachador", vendedor:false},
+  {nombre:"BENITEZ GRANADOS, VICTOR MANUEL",    fijo:true, salario:105, cargo:"Despachador", vendedor:false, usuario:"manuelb"},
+  {nombre:"DIAZ CONTRERAS, JUAN CARLOS",        fijo:true, salario:175, cargo:"Motorista",   vendedor:false, usuario:"carlosd"},
+  {nombre:"GOMEZ URQUILLA, WILLIAM ROLANDO",    fijo:true, salario:119, cargo:"Vendedor",    vendedor:true, usuario:"williamu"},
+  {nombre:"GONZALEZ HERNANDEZ, CESAR JEOVANY",  fijo:true, salario:112, cargo:"Vendedor",    vendedor:true, usuario:"jeovanyg"},
+  {nombre:"HERNANDEZ, CARLOS FRANCISCO",        fijo:true, salario:119, cargo:"Despachador", vendedor:false, usuario:"carlosh"},
+  {nombre:"MARTINEZ DIAZ, MARIO JAVIER",        fijo:true, salario:119, cargo:"Motorista",   vendedor:false, usuario:"mariod"},
+  {nombre:"RUBIO HERNANDEZ, MARCOS ANTONIO",    fijo:true, salario:112, cargo:"Despachador", vendedor:false, usuario:"marcosr"},
+  {nombre:"SORTO CANALES, ELVIN ORLANDO",       fijo:true, salario:112, cargo:"Despachador", vendedor:false, usuario:"elvins"},
+  {nombre:"VILLATORO HERNANDEZ, SERGIO JAVIER", fijo:true, salario:112, cargo:"Vendedor",    vendedor:true, usuario:"sergiov"},
+  {nombre:"VILLATORO SAENZ, JEOVANY MISAEL",    fijo:true, salario:112, cargo:"Despachador", vendedor:false, usuario:"misaelv"},
+  {nombre:"ILDER STEVEN",                       fijo:true, salario:105, cargo:"Despachador", vendedor:false, usuario:"ilderb"},
   {nombre:"RONAL ISAAC",                        fijo:true, salario:105, cargo:"Despachador", vendedor:false},
   {nombre:"DAVID",                              fijo:true, salario:105, cargo:"Auxiliar",    vendedor:false},
-  {nombre:"GERSON",                             fijo:true, salario:105, cargo:"Auxiliar",    vendedor:false}
+  {nombre:"GERSON",                             fijo:true, salario:105, cargo:"Auxiliar",    vendedor:false, usuario:"gersong"}
 ];
 
 /* Antes la lista era solo de nombres. Lo guardado en los equipos y en el
@@ -693,9 +722,20 @@ function fichaDe(x){
     fijo: typeof x.fijo === "boolean" ? x.fijo : (orig.fijo !== false),
     salario: (isFinite(sal) && sal >= 0) ? sal : (orig.salario || 0),
     cargo: String(x.cargo || orig.cargo || ""),
-    vendedor: typeof x.vendedor === "boolean" ? x.vendedor : !!orig.vendedor
+    vendedor: typeof x.vendedor === "boolean" ? x.vendedor : !!orig.vendedor,
+    usuario: limpiarUsuarios(x.usuario != null ? x.usuario : (orig.usuario || ""))
   };
 }
+/* «Mariod, mario2» -> «mariod, mario2»: minúsculas, sin espacios ni signos. */
+function limpiarUsuarios(t){
+  const vistos=[];
+  String(t||"").split(/[,;\s\/]+/).forEach(function(u){
+    u=String(u).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+    if(u && u.length<=30 && vistos.indexOf(u)<0) vistos.push(u);
+  });
+  return vistos.join(", ");
+}
+function usuariosDe(e){ return e && e.usuario ? e.usuario.split(", ").filter(Boolean) : []; }
 function normalizarEmpleados(arr){
   if(!Array.isArray(arr)) return null;
   const out = arr.map(fichaDe).filter(Boolean);
@@ -955,6 +995,7 @@ async function bajarOrden(){
       if(Array.isArray(d.datos.dias)) ORDEN.dias=d.datos.dias;
       if(typeof d.datos.verAlmuerzo==='boolean') ORDEN.verAlmuerzo=d.datos.verAlmuerzo;
       if(typeof d.datos.verVentas==='boolean') ORDEN.verVentas=d.datos.verVentas;
+      if(Array.isArray(d.datos.ignorar)) ORDEN.ignorar=d.datos.ignorar.map(x=>limpiarUsuarios(x)).filter(Boolean);
       /* La lista puede venir de un equipo viejo, que solo mandaba nombres:
          normalizarEmpleados les rearma la ficha. */
       const llegaron = normalizarEmpleados(d.datos.empleados);
@@ -1096,7 +1137,7 @@ async function subirOrden(){
   try{
     const r=await fetch('/api/config',{method:'POST',headers:{'content-type':'application/json'},
       body:JSON.stringify({clave, que:'marcador',
-        datos:{dias:ORDEN.dias, verAlmuerzo:ORDEN.verAlmuerzo, verVentas:ORDEN.verVentas,
+        datos:{dias:ORDEN.dias, verAlmuerzo:ORDEN.verAlmuerzo, verVentas:ORDEN.verVentas, ignorar:ORDEN.ignorar||[],
                empleados:EMPLEADOS,
                mapeo:(typeof S!=='undefined' && S.mapeo) ? S.mapeo : null,
                porUsuario:(typeof S!=='undefined' && S.porUsuario) ? S.porUsuario : null,
@@ -1254,7 +1295,7 @@ function procesar(){
   }
 
   const adivinados = resolverUsuarios(usuarios);
-  const regs=[];
+  const regs=[], sinPerfil=new Map();
   for(const arr of grupos.values()){
     arr.sort((a,b)=>a.sec-b.sec);
     const ded=[];
@@ -1294,9 +1335,11 @@ function procesar(){
     }
 
     const quien = "EnNo "+reg.enNo+(reg.usuario?" · "+reg.usuario:"");
-    if(!nEmp){
-      inc.push({t:"crit", tipo:"Usuario sin empleado asignado", quien, det:reg.dia,
-        fix:"Asignalo en la pestaña «Usuarios del marcador» o no se exportará."});
+    const ign = (usuarios.get(reg.enNo)||{}).ignorado;
+    /* Un solo aviso por usuario (no uno por día): se junta y se avisa abajo. */
+    if(!nEmp && !ign){
+      if(!sinPerfil.has(reg.enNo)) sinPerfil.set(reg.enNo, {quien, dias:[]});
+      sinPerfil.get(reg.enNo).dias.push(reg.dia);
     }
     if(ded.length===1){
       inc.push({t:"warn", tipo:"Una sola marca en el día", quien, det:reg.dia+" · "+reg.ent,
@@ -1313,6 +1356,13 @@ function procesar(){
         fix:"Se tomó la primera, la última y el hueco más largo como almuerzo. Revisá que cuadre."});
     }
     regs.push(reg);
+  }
+  for(const s of sinPerfil.values()){
+    s.dias.sort();                                  // «2026-08-27»: se ordena como texto
+    const n=s.dias.length;
+    inc.push({t:"crit", tipo:"Usuario sin perfil", quien:s.quien,
+      det:n+" día"+(n===1?"":"s")+" con marcas"+(n>1?" · "+s.dias[0]+" a "+s.dias[n-1]:" · "+s.dias[0]),
+      fix:"Sus horas no entran en el cuadro. Créale su perfil (o márcalo «No es empleado») en Administrador → «Usuarios del marcador»."});
   }
 
   if(adivinados.length){
@@ -1368,17 +1418,39 @@ function numeroDeEmpleado(nombre){
   const i=EMPLEADOS.findIndex(e=>e.nombre.toUpperCase()===n);
   return i>=0 ? i+1 : null;
 }
+/* EL PERFIL MANDA. Cada empleado lleva en su ficha su usuario del reloj
+   («mariod»). Con eso basta: no se adivina nada ni importa su fila ni el
+   número que le dé el reloj. Lo de abajo (lo aprendido antes y el adivinar
+   por el nombre) solo sirve para quien todavía no tiene usuario en su
+   ficha, y lo que encuentra se le apunta en la ficha para la próxima. */
+function empleadoDeUsuario(k){
+  if(!k) return null;
+  const u=k.toLowerCase();
+  const i=EMPLEADOS.findIndex(e=>usuariosDe(e).indexOf(u)>=0);
+  return i>=0 ? i+1 : null;
+}
+function esIgnorado(k){ return !!k && (ORDEN.ignorar||[]).indexOf(k.toLowerCase())>=0; }
 function resolverUsuarios(usuarios){
   const lista=[...usuarios.values()].sort((a,b)=>a.enNo-b.enNo);
   const tomados=new Map();          // nEmp -> enNo
   const hechos=[];
-  const asignar=(u,n)=>{ S.mapeo[u.enNo]=n; tomados.set(n,u.enNo); const k=claveUsuario(u.nombre); if(k) S.porUsuario[k]=EMPLEADOS[n-1].nombre; };
-  /* 1) Los que ya están por nombre: van primero, son lo más seguro. */
+  let fichasTocadas=false;
+  const apuntarEnFicha=(n,k)=>{
+    const e=EMPLEADOS[n-1];
+    if(e && k && !usuariosDe(e).length && !empleadoDeUsuario(k)){ e.usuario=limpiarUsuarios(k); fichasTocadas=true; }
+  };
+  const asignar=(u,n)=>{ S.mapeo[u.enNo]=n; tomados.set(n,u.enNo); const k=claveUsuario(u.nombre); if(k){ S.porUsuario[k]=EMPLEADOS[n-1].nombre; apuntarEnFicha(n,k); } };
+  /* 0) Los que no son empleados (el dueño, una prueba): ni se asignan ni avisan.
+     1) Los que tienen su usuario en la ficha. 2) Lo aprendido antes por nombre. */
   const quedan=[];
   for(const u of lista){
     const k=claveUsuario(u.nombre);
+    u.ignorado=esIgnorado(k);
+    if(u.ignorado){ S.mapeo[u.enNo]=null; continue; }
+    const porFicha=empleadoDeUsuario(k);
+    if(porFicha && !tomados.has(porFicha)){ S.mapeo[u.enNo]=porFicha; tomados.set(porFicha,u.enNo); continue; }
     const n=k && S.porUsuario[k] ? numeroDeEmpleado(S.porUsuario[k]) : null;
-    if(n && !tomados.has(n)){ S.mapeo[u.enNo]=n; tomados.set(n,u.enNo); }
+    if(n && !tomados.has(n)){ S.mapeo[u.enNo]=n; tomados.set(n,u.enNo); apuntarEnFicha(n,k); }
     else quedan.push(u);
   }
   /* 2) y 3) El número de reloj de antes, revisado con el nombre; o el nombre solo. */
@@ -1398,6 +1470,7 @@ function resolverUsuarios(usuarios){
       S.mapeo[u.enNo]=null;
     }
   }
+  if(fichasTocadas){ guardarEmpleados(); if(ordenEstado.comprobado) subirOrden(); }
   return hechos;
 }
 
@@ -1544,7 +1617,7 @@ function render(){
 
 function renderPasos(){
   const hay = S.crudas.length>0;
-  const sinAsignar = [...S.usuarios.keys()].filter(k=>!S.mapeo[k]).length;
+  const sinAsignar = [...S.usuarios.values()].filter(u=>!S.mapeo[u.enNo] && !u.ignorado).length;
   $("#st1").className = "step " + (hay?"done":"active");
   $("#st2").className = "step " + (hay ? (sinAsignar? "active":"done") : "");
   $("#st3").className = "step " + (hay && !sinAsignar ? "active":"");
@@ -1554,7 +1627,7 @@ function renderTiles(){
   const delaSem = S.registros.filter(r=>r.sem===S.semana);
   const conEmp  = delaSem.filter(r=>r.nEmp);
   const sinSal  = conEmp.filter(r=>!r.sal).length;
-  const sinAsig = [...S.usuarios.keys()].filter(k=>!S.mapeo[k]).length;
+  const sinAsig = [...S.usuarios.values()].filter(u=>!S.mapeo[u.enNo] && !u.ignorado).length;
   const empleadosVistos = new Set(conEmp.map(r=>r.nEmp)).size;
 
   const aPagar = S.semana==null ? 0 : totalesDe(planillaSemana(S.semana)).total;
@@ -1833,7 +1906,7 @@ function renderInc(){
 
 function renderMapeo(){
   const us=[...S.usuarios.values()].sort((a,b)=>a.enNo-b.enNo);
-  const sin=us.filter(u=>!S.mapeo[u.enNo]).length;
+  const sin=us.filter(u=>!S.mapeo[u.enNo] && !u.ignorado).length;
   /* El mismo aviso en dos sitios: la pestaña de arriba y el apartado. */
   for(const id of ["#bMap","#bMapSub"]){
     const b=$(id); if(!b) continue;
@@ -1842,6 +1915,14 @@ function renderMapeo(){
   }
   $("#mapGrid").innerHTML = us.map(u=>{
     const val=S.mapeo[u.enNo]??"";
+    if(u.ignorado){
+      return '<div class="maprow">'
+        + '<span class="id">EnNo '+u.enNo+'</span>'
+        + '<span class="usr">'+esc(u.nombre||"(sin nombre)")+'</span>'
+        + '<span class="dias">'+u.dias.size+' día'+(u.dias.size===1?'':'s')+'</span>'
+        + '<span style="flex:1;color:var(--muted);font-size:13px">No es empleado: sus marcas no se cuentan</span>'
+        + '<button class="sm noign" data-usr="'+esc(u.nombre||"")+'">Sí es empleado</button></div>';
+    }
     const opts='<option value="">— sin asignar —</option>' + EMPLEADOS.map((e,i)=>
       '<option value="'+(i+1)+'"'+(val==i+1?" selected":"")+'>'+pad(i+1)+' · '+esc(e.nombre)+'</option>').join("");
     return '<div class="maprow'+(val?"":" unassigned")+'">'
@@ -1853,7 +1934,8 @@ function renderMapeo(){
          se le da de alta desde aquí mismo, sin ir a la otra pantalla y
          volver: se crea y queda asignado de una vez. */
       + (val ? '' : '<button class="sm alta" data-en="'+u.enNo+'" '
-          + 'data-nom="'+esc(u.nombre||"")+'">Darlo de alta</button>')
+          + 'data-nom="'+esc(u.nombre||"")+'">Crear su perfil</button>'
+          + '<button class="sm ign" data-usr="'+esc(u.nombre||"")+'" title="El dueño, una prueba…: sus marcas no se cuentan y no vuelve a preguntar">No es empleado</button>')
       + '</div>';
   }).join("") || '<div class="empty">Ningún usuario detectado todavía.</div>';
 }
@@ -1863,13 +1945,21 @@ function renderMapeo(){
    final de la lista, con su ficha en blanco para completarla. */
 function altaDesdeMarcador(enNo, apodo){
   const sug = String(apodo||"").toUpperCase();
-  const nom = (prompt("Nombre completo para la planilla, como sale en la hoja "+
-    "«👥 Empleados» (APELLIDOS, NOMBRES):", sug) || "").trim().toUpperCase();
+  /* Si por el usuario se reconoce a alguien de la lista, se propone su nombre. */
+  const adiv = adivinarEmpleado(apodo);
+  const nom = (prompt("Perfil para el usuario «"+apodo+"» del reloj.\n\nNombre completo como va en la planilla "+
+    "(APELLIDOS, NOMBRES):", adiv ? nomEmp(adiv) : sug) || "").trim().toUpperCase();
   if(!nom) return;
   const ya = EMPLEADOS.findIndex(e => e.nombre.toUpperCase() === nom);
   let n;
   if(ya >= 0){ n = ya + 1; }
-  else { EMPLEADOS.push(fichaDe(nom)); n = nEmpleados(); }
+  else { EMPLEADOS.push(fichaDe({nombre:nom, usuario:apodo})); n = nEmpleados(); }
+  /* Su usuario del reloj queda en su ficha (y sale de cualquier otra). */
+  const kl = limpiarUsuarios(apodo);
+  if(kl){
+    EMPLEADOS.forEach(function(e2,i){ if(i!==n-1){ const l=usuariosDe(e2); if(l.indexOf(kl)>=0) e2.usuario=l.filter(x=>x!==kl).join(", "); } });
+    if(usuariosDe(EMPLEADOS[n-1]).indexOf(kl)<0) EMPLEADOS[n-1].usuario=limpiarUsuarios((EMPLEADOS[n-1].usuario||"")+", "+kl);
+  }
 
   /* Un empleado, un usuario del marcador: si otro apuntaba ahí, se suelta. */
   for(const k of Object.keys(S.mapeo)) if(S.mapeo[k] === n && +k !== enNo) S.mapeo[k] = null;
@@ -2821,6 +2911,16 @@ $("#tblAnual").addEventListener("click", e=>{
 });
 
 $("#mapGrid").addEventListener("click", e=>{
+  const ig=e.target.closest("button.ign, button.noign");
+  if(ig){
+    const k=claveUsuario(ig.dataset.usr).toLowerCase(); if(!k) return;
+    ORDEN.ignorar=(ORDEN.ignorar||[]).filter(x=>x!==k);
+    if(ig.classList.contains("ign")) ORDEN.ignorar.push(k);
+    guardarOrdenLocal(); subirOrden();
+    S.celdas=new Map(); procesar(); render();
+    toast(ig.classList.contains("ign") ? "«"+ig.dataset.usr+"» no es empleado: ya no se pregunta." : "«"+ig.dataset.usr+"» vuelve a contarse.");
+    return;
+  }
   const b=e.target.closest("button.alta"); if(!b) return;
   altaDesdeMarcador(+b.dataset.en, b.dataset.nom);
 });
@@ -2834,10 +2934,13 @@ $("#mapGrid").addEventListener("change", e=>{
   /* Y por NOMBRE del usuario, que es lo que manda (ver resolverUsuarios). */
   const u=S.usuarios.get(en), ku=u ? claveUsuario(u.nombre) : "";
   if(ku){
-    if(v){
-      for(const k of Object.keys(S.porUsuario)) if(k!==ku && S.porUsuario[k]===nomEmp(v)) delete S.porUsuario[k];
-      S.porUsuario[ku]=nomEmp(v);
-    } else delete S.porUsuario[ku];
+    const kl=ku.toLowerCase();
+    /* El usuario del reloj se apunta en la FICHA del empleado elegido (y se
+       quita de cualquier otra ficha que lo tuviera). */
+    EMPLEADOS.forEach(function(e2){ const l=usuariosDe(e2); if(l.indexOf(kl)>=0) e2.usuario=l.filter(x=>x!==kl).join(", "); });
+    if(v){ EMPLEADOS[v-1].usuario=limpiarUsuarios((EMPLEADOS[v-1].usuario||"")+", "+kl); S.porUsuario[ku]=nomEmp(v); }
+    else delete S.porUsuario[ku];
+    guardarEmpleados(); pintarEmpleados();
   }
   guardarMapeo(); guardarPorUsuario();   // que no se pierda al recargar
   subirOrden();                   // y que lo vean los demás equipos
@@ -2951,10 +3054,14 @@ function pintarEmpleados(){
       '<span class="np">'+pad(i+1)+'</span>'+
       '<input class="nom" data-i="'+i+'" value="'+esc(e.nombre)+'" maxlength="60" '+
         'aria-label="Nombre del empleado '+(i+1)+'">'+
-      (hayArchivo
-        ? (usr ? '<span class="pill mono" title="Usuario del marcador">'+esc(usr)+'</span>'
-               : '<span class="pill warn" title="Nadie del marcador apunta a esta persona: '+
-                 'sus horas no van a salir">sin marcador</span>')
+      '<input class="usrreloj" data-i="'+i+'" value="'+esc(e.usuario||"")+'" maxlength="60" placeholder="usuario del reloj" '+
+        'title="Su usuario en el marcador, como sale en el archivo (por ejemplo mariod). Varios, separados por coma." '+
+        'aria-label="Usuario del reloj de '+esc(e.nombre)+'">'+
+      /* Con archivo cargado, se avisa solo de quien NO sale en él (su usuario
+         ya está en la casilla de al lado: repetirlo no dice nada). */
+      (hayArchivo && !usr
+        ? '<span class="pill warn" title="Nadie del archivo del marcador es esta persona: '+
+          'sus horas no van a salir">sin marcas en el archivo</span>'
         : '')+
       '<span class="ficha">'+
         '<label title="Salario semanal completo, el de la hoja «👥 Empleados»">$'+
@@ -2992,8 +3099,11 @@ $("#btnEmpAdd").addEventListener("click", function(){
   if(!nom) return toast("Escribe el nombre primero.");
   if(EMPLEADOS.some(function(e){ return e.nombre.toUpperCase() === nom; }))
     return toast("Ese empleado ya está en la lista.");
-  EMPLEADOS.push(fichaDe(nom));
-  inp.value = "";
+  const usr = limpiarUsuarios($("#empNuevoUsr").value);
+  const choca = usuariosDe({usuario:usr}).find(u=>empleadoDeUsuario(u));
+  if(choca) return toast("«"+choca+"» ya es de "+nomEmp(empleadoDeUsuario(choca))+".");
+  EMPLEADOS.push(fichaDe({nombre:nom, usuario:usr}));
+  inp.value = ""; $("#empNuevoUsr").value = "";
   empleadosCambiaron();
   toast("Agregado: " + nom + " (N° " + nEmpleados() + ")");
 });
@@ -3074,6 +3184,21 @@ $("#empLista").addEventListener("change", function(e){
   const i = +el.dataset.i;
   if(!(i >= 0) || !EMPLEADOS[i]) return;
 
+  if(el.classList.contains("usrreloj")){
+    const nuevo = limpiarUsuarios(el.value);
+    /* Un usuario del reloj es de UNA persona. */
+    const choca = usuariosDe({usuario:nuevo}).find(u=>EMPLEADOS.some((e2,j)=>j!==i && usuariosDe(e2).indexOf(u)>=0));
+    if(choca){
+      const quien = EMPLEADOS.find((e2,j)=>j!==i && usuariosDe(e2).indexOf(choca)>=0);
+      el.value = EMPLEADOS[i].usuario || "";
+      return toast("«"+choca+"» ya es de "+quien.nombre+". Quítaselo primero.");
+    }
+    EMPLEADOS[i].usuario = nuevo; el.value = nuevo;
+    ORDEN.ignorar = (ORDEN.ignorar||[]).filter(x=>usuariosDe({usuario:nuevo}).indexOf(x)<0);
+    guardarOrdenLocal();
+    toast(nuevo ? "Usuario del reloj de "+EMPLEADOS[i].nombre+": "+nuevo : "Sin usuario del reloj.");
+    return empleadosCambiaron();
+  }
   if(el.classList.contains("nom")){
     const nom = el.value.trim().toUpperCase();
     if(!nom){ el.value = EMPLEADOS[i].nombre; return toast("El nombre no puede quedar vacío."); }
