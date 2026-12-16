@@ -909,6 +909,7 @@ tr:hover td{background:var(--s50)}
       var wb=XLSX.read(new Uint8Array(buf),{type:'array'});
       var ws=wb.Sheets[wb.SheetNames[0]];
       var filas=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,blankrows:false});
+      if(window.Inventario && Inventario.reparaFilas) filas=Inventario.reparaFilas(filas);
       if(!filas.length) throw new Error('El archivo está vacío.');
       var col=columnas(filas[0]);
       if(col.item<0 || col.nombre<0) throw new Error('No se encontraron las columnas ITEM y PRODUCTO.');

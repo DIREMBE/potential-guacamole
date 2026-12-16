@@ -1094,8 +1094,10 @@ details.plegable[open]>summary{margin-bottom:12px}
   $('todo-si').addEventListener('click',function(){
     /* "Ya no vienen en el archivo" se queda fuera a propósito: dar de baja en
        masa por un archivo raro es el error caro de esta pantalla. */
+    /* Tampoco lo que pone precios al costo, une ITEM cruzados o da de baja
+       lo que no está en el listado: eso se marca uno por uno. */
     Object.keys(G).forEach(function(id){
-      if(id==='faltan' || G[id].soloVer) return;
+      if(id==='faltan' || id==='fuera' || id==='precioscosto' || id==='cruces' || G[id].soloVer) return;
       filtradas(G[id]).forEach(function(f){ G[id].marcados.add(String(f.__k)); });
     });
     pintarGrupos();
@@ -1113,9 +1115,14 @@ details.plegable[open]>summary{margin-bottom:12px}
     $('opc-listado').hidden=true;
     $('p2-sub').textContent=nf(a.total)+' filas leídas · nada se aplica hasta que pulses Aplicar';
     var cruces=a.cruces||[];
+    /* Los «precios» que en el archivo son el costo + IVA (o están debajo
+       del costo) van aparte y sin marcar: aplicarlos pone el producto al costo. */
+    var pr=a.precios.filter(function(r){ return !r.sospecha; });
+    var prC=a.precios.filter(function(r){ return !!r.sospecha; });
     $('sum').innerHTML=
       (cruces.length ? caja(nf(cruces.length),'ITEM con otro producto','d') : '') +
-      caja(nf(a.precios.length),'Cambios de precio', a.precios.length?'w':'') +
+      caja(nf(pr.length),'Cambios de precio', pr.length?'w':'') +
+      (prC.length ? caja(nf(prC.length),'Traen el costo + IVA: sin marcar','d') : '') +
       caja(nf(a.nuevos.length),'Productos nuevos', a.nuevos.length?'n':'') +
       caja(nf(a.faltantes.length),'Ya no vienen', a.faltantes.length?'d':'') +
       caja(nf(a.sinCambio),'Sin cambios','o');
@@ -1140,9 +1147,24 @@ details.plegable[open]>summary{margin-bottom:12px}
         ['Nuestro precio', function(r){return '<td class="mono">'+money(r.precio)+'</td>';}]
       ]);
 
-    if(a.precios.length) nuevoGrupo('precios','Cambios de precio',
+    var colsPrecio=[
+        ['ITEM', function(r){return '<td class="mono">'+esc(r.item)+'</td>';}],
+        ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
+        ['Ahora', function(r){return '<td class="mono">'+money(r.actual)+'</td>';}],
+        ['En el archivo', function(r){return '<td class="mono"><b>'+money(r.nuevo)+'</b></td>';}],
+        ['Costo (C. COMPRA)', function(r){return '<td class="mono">'+(r.costo>0?money(r.costo):'—')+
+          (r.sospecha==='costo'?'<div style="font-size:12px;color:var(--dang)">archivo = costo + IVA</div>':
+           r.sospecha==='bajo'?'<div style="font-size:12px;color:var(--dang)">archivo debajo del costo</div>':'')+'</td>';}]
+      ];
+    if(prC.length) nuevoGrupo('precioscosto','El archivo trae el costo + IVA, no el precio de venta',
+      'En estos, el C. VENTA del archivo es el <b>costo de compra + 13 % de IVA</b> (o queda debajo del costo). '+
+      'No es un precio de venta: al cruzarlo con las facturas, productos así se cobran en caja a casi el doble. '+
+      'Si lo aplicas, el cliente ve el producto <b>al costo</b>. Salen sin marcar: marca solo los que hayas revisado.',
+      prC, false, colsPrecio);
+
+    if(pr.length) nuevoGrupo('precios','Cambios de precio',
       'Marca los que quieras aplicar. Los que no marques se quedan como están.',
-      a.precios, true, [
+      pr, true, [
         ['ITEM', function(r){return '<td class="mono">'+esc(r.item)+'</td>';}],
         ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
         ['Ahora', function(r){return '<td class="mono">'+money(r.actual)+'</td>';}],
@@ -1163,7 +1185,9 @@ details.plegable[open]>summary{margin-bottom:12px}
         ['Producto', function(r){return '<td>'+esc(r.nombre)+
           (r.provisional?'<div style="font-size:12px;color:var(--s500)">Se une a <span class="mono">'+esc(r.provisional)+'</span> · '+esc(r.provisionalNombre||'')+'</div>':'')+'</td>';}],
         ['Categoría', function(r){return '<td>'+esc(r.categoria||'')+'</td>';}],
-        ['Precio', function(r){return '<td class="mono">'+money(r.precio)+'</td>';}],
+        ['Precio', function(r){return '<td class="mono">'+money(r.precio)+
+          (r.sospecha?'<div style="font-size:12px;color:var(--dang)">el archivo trae '+money(r.precioArchivo)+
+            (r.sospecha==='costo'?' = costo + IVA':', debajo del costo')+': entra sin precio (de baja)</div>':'')+'</td>';}],
         ['Existencia', function(r){return '<td class="mono">'+nf(r.existencia)+'</td>';}]
       ]);
 
@@ -1203,6 +1227,7 @@ details.plegable[open]>summary{margin-bottom:12px}
       caja(nf(a.ambiguos.length),'Dudosos: elegir', a.ambiguos.length?'w':'') +
       caja(nf(a.nuevos.length),'No están en el inventario: crear', a.nuevos.length?'n':'') +
       (a.completo ? caja(nf(fuera.length),'No están en el listado: dar de baja', fuera.length?'w':'') : '') +
+      ((a.posteriores||[]).length ? caja(nf(a.posteriores.length),'Más nuevos que el listado (no se tocan)','') : '') +
       caja(nf(iguales),'Ya estaban bien','') +
       (revisar ? caja(nf(revisar),'Para revisar (no se toca)','') : '');
     $('opc-listado').hidden=false;
@@ -1288,6 +1313,16 @@ details.plegable[open]>summary{margin-bottom:12px}
         ['Existencia', function(r){return '<td class="mono">'+nf(r.existencia)+'</td>';}],
         ['Precio', function(r){return '<td class="mono">'+(r.precio>0 ? '$'+Number(r.precio).toFixed(2) : '—')+'</td>';}]
       ]);
+    var post=a.posteriores||[];
+    post.forEach(function(r){ r.__k='p'+r.item; });
+    if(post.length) nuevoGrupo('posteriores','Más nuevos que el listado',
+      'Su ITEM es mayor que el del último producto del listado: FelTec los creó después de sacarlo, '+
+      'así que no pueden venir en él. No se proponen para baja.',
+      post, false, [
+        ['ITEM', function(r){return '<td class="mono">'+esc(r.item)+'</td>';}],
+        ['Producto', function(r){return '<td>'+esc(r.nombre)+'</td>';}],
+        ['Existencia', function(r){return '<td class="mono">'+nf(r.existencia)+'</td>';}]
+      ], {soloVer:true});
 
     /* Lo raro del archivo: se enseña para revisarlo, y no se aplica. */
     var keyFila=function(r){ r.__k='f'+(r.fila||'')+'|'+(r.codigo||'')+'|'+(r.nombre||''); };
@@ -1348,7 +1383,7 @@ details.plegable[open]>summary{margin-bottom:12px}
     var p;
     if(tipo==='reporte'){
       p=Inventario.aplicarAnalisis(analisis,{
-        precios:lista('precios'), nuevos:lista('nuevos'),
+        precios:lista('precios').concat(lista('precioscosto')), nuevos:lista('nuevos'),
         quitar:lista('faltan'), mismos:lista('cruces'), empleado:empleado
       }).then(function(r){
         var cr=(r.cruces||[]).length;
@@ -1423,7 +1458,7 @@ details.plegable[open]>summary{margin-bottom:12px}
     $('err-estado').textContent='leyendo…';
     f.arrayBuffer().then(function(buf){
       var wb=XLSX.read(new Uint8Array(buf),{type:'array'});
-      var filas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,blankrows:false});
+      var filas=Inventario.reparaFilas(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,blankrows:false}));
       var col=Analisis.columnas(filas[0]);
       if(col.item<0||col.nombre<0) throw new Error('sin columnas');
       crudo=Analisis.analizar(filas,col).filas;

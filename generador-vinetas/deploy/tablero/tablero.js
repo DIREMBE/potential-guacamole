@@ -168,7 +168,32 @@
   var LLAVES_ANULACION = ['estado', 'descripcion', 'invalidacion', 'respuestaHacienda', 'response_anular'];
   var UUID = /[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/gi;
 
-  function textoDe(v) { return String(v == null ? '' : v).trim(); }
+  /* FelTec manda algunos textos con las tildes rotas («TELÃ©FONOS»: UTF-8
+     leído como Windows-1252, a veces dos veces). Se arreglan al leer; un
+     texto normal no se toca (solo cambia si sale UTF-8 válido). */
+  var CP1252 = { 0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85, 0x2020: 0x86,
+    0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A, 0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E,
+    0x2018: 0x91, 0x2019: 0x92, 0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+    0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C, 0x017E: 0x9E, 0x0178: 0x9F };
+  var RE_ROTO = /[\u00C2-\u00C5][\u0080-\u00BF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]|\u00E2\u20AC/;
+  var UTF8 = null;
+  function reparaTexto(s) {
+    if (!RE_ROTO.test(s)) return s;
+    if (!UTF8) { try { UTF8 = new TextDecoder('utf-8', { fatal: true }); } catch (e) { return s; } }
+    var t = s;
+    for (var vuelta = 0; vuelta < 3 && RE_ROTO.test(t); vuelta++) {
+      var bytes = [];
+      for (var i = 0; i < t.length; i++) {
+        var c = t.charCodeAt(i);
+        if (c <= 0xFF) bytes.push(c);
+        else if (CP1252[c] != null) bytes.push(CP1252[c]);
+        else return t;
+      }
+      try { t = UTF8.decode(new Uint8Array(bytes)); } catch (e) { return t; }
+    }
+    return t;
+  }
+  function textoDe(v) { return reparaTexto(String(v == null ? '' : v).trim()); }
 
   function normalizarLinea(l, tipo) {
     var cant = num(l.cantidad), grav = num(l.ventaGravada), exe = num(l.ventaExenta),
@@ -1662,7 +1687,9 @@
       return tablaHTML('x', [
         { k: 'cod', t: 'Código de generación', cls: 'cod' }, { k: 'tipo', t: 'Tipo' },
         { k: 'fecha', t: 'Fecha', f: fechaBonita }, { k: 'nombre', t: 'Receptor', h: function (d) { return esc(d.receptor.nombre); } },
-        { k: 'conIva', t: 'Total', n: 1, f: dinero },
+        /* El tipo 14 (compra) no trae «ventaGravada» en sus líneas, sino
+           «compra»: su total sale del resumen (totalPagar / totalCompra). */
+        { k: 'conIva', t: 'Total', n: 1, h: function (d) { return dinero(d.conIva || d.totalPagar || 0); } },
       ], docs.slice(0, 200));
     };
     h += seccion('Documentos fuera de las ventas',

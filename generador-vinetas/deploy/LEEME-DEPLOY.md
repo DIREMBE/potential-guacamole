@@ -147,6 +147,25 @@ la carpeta `deploy`: no se sube).
     revisa antes de dar de baja.
   - Para cambiar el listado (otro conteo, uno corregido), se regenera ese archivo
     desde el Excel y se vuelve a subir la carpeta.
+  - Los productos con un ITEM **mayor que el último del listado** se crearon en
+    FelTec después del conteo: salen aparte («Más nuevos que el listado») y no
+    se proponen para baja.
+- **Precios que son el costo + IVA: ya no vienen marcados.** Con el reporte real
+  del 16 de diciembre, de 2,386 cambios de precio que venían marcados, **874**
+  eran el C. VENTA igual al costo + 13 % de IVA (623 bajaban el precio: un
+  desarmador de $3.50 a $1.45). En las facturas de nov–dic, esos productos se
+  cobraron en caja a casi el doble. Ahora salen en su propio grupo, **sin
+  marcar**, con el costo al lado; «Marcar todo» tampoco los marca. Un producto
+  nuevo con ese precio entra **sin precio** (de baja) hasta que le pongas el
+  suyo. Puede ser parte de lo que «distorsionaba» precios.
+- **Tildes rotas de FelTec.** El reporte trae la categoría «ACCESORIOS DE
+  TELÃ©FONOS» (y «MARIPÃƒÂ“SA»), y así llegaba al catálogo. Ahora se arreglan
+  al leer el archivo, en el panel y en el tablero; un texto normal no se toca.
+- **El tablero, probado con los archivos reales (15 nov – 16 dic):** 2,221 JSON,
+  2,158 ventas, 61 anulaciones; cuadra al centavo con el Excel de ventas
+  ($175,059.51). El vendedor viene en el **apéndice** de cada factura (9
+  vendedores, ninguna sin vendedor). En la lista de documentos fuera de las
+  ventas, las compras tipo 14 ahora muestran su total (antes salía $0.00).
 - **Altas desde el Excel:** el aviso dice cuántas quedaron sin precio (de baja) y
   dónde buscarlas.
 - **Fotos:** se retiró «recuperar fotos varadas» (volvía a subir fotos viejas a

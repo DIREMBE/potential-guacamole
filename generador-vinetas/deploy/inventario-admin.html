@@ -780,7 +780,8 @@ input[type=checkbox]{accent-color:var(--orange);width:16px;height:16px;cursor:po
     $('xls-name').textContent = f.name + ' — analizando…';
     Inventario.analizarArchivo(f).then(function(a){
       analisis = a;
-      selPrecios = new Set(a.precios.map(function(x){ return x.item; }));
+      /* Sin marcar los que en el archivo son el costo + IVA (no es precio de venta). */
+      selPrecios = new Set(a.precios.filter(function(x){ return !x.sospecha; }).map(function(x){ return x.item; }));
       selNuevos = new Set(a.nuevos.map(function(x){ return x.item; }));
       $('xls-name').textContent = f.name;
       renderDiff();

@@ -55,6 +55,35 @@ window.Inventario = (function () {
   const upper = (s) => String(s == null ? '' : s).trim().toUpperCase();
   const numOf = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; };
 
+  /* FelTec manda algunos textos con las tildes rotas: «TELÃ©FONOS» en vez de
+     «TELéFONOS» (UTF-8 leído como Windows-1252), a veces rotas dos veces:
+     «MARIPÃƒÂ“SA». Se arreglan al leer el archivo; si no, llegan así al
+     catálogo del cliente. Un texto normal no se toca: solo se cambia si al
+     deshacer el error sale UTF-8 válido. */
+  const CP1252 = { 0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85, 0x2020: 0x86,
+    0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A, 0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E,
+    0x2018: 0x91, 0x2019: 0x92, 0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+    0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C, 0x017E: 0x9E, 0x0178: 0x9F };
+  const RE_ROTO = /[\u00C2-\u00C5][\u0080-\u00BF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]|\u00E2\u20AC/;
+  let _utf8 = null;
+  function reparaTexto(s) {
+    if (typeof s !== 'string' || !RE_ROTO.test(s)) return s;
+    if (!_utf8) { try { _utf8 = new TextDecoder('utf-8', { fatal: true }); } catch (e) { return s; } }
+    let t = s;
+    for (let vuelta = 0; vuelta < 3 && RE_ROTO.test(t); vuelta++) {
+      const bytes = [];
+      for (const ch of t) {
+        const c = ch.codePointAt(0);
+        if (c <= 0xFF) bytes.push(c);
+        else if (CP1252[c] != null) bytes.push(CP1252[c]);
+        else return t;
+      }
+      try { t = _utf8.decode(new Uint8Array(bytes)); } catch (e) { return t; }
+    }
+    return t;
+  }
+  const reparaFilas = (filas) => (filas || []).map((f) => (Array.isArray(f) ? f.map(reparaTexto) : f));
+
   function reqP(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
   function txDone(t) { return new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); }
   function store(name, mode) { return db.transaction(name, mode || 'readonly').objectStore(name); }
@@ -266,7 +295,7 @@ window.Inventario = (function () {
     const buf = await file.arrayBuffer();
     const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
     const ws = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, blankrows: false });
+    const rows = reparaFilas(XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, blankrows: false }));
     if (!rows.length) throw new Error('El archivo está vacío.');
     const col = mapHeader(rows[0]);
     if (col.item < 0 || col.nombre < 0) {
@@ -324,6 +353,9 @@ window.Inventario = (function () {
       else if (prevCod.has(item)) codigo = prevCod.get(item);
       const ant = prev.get(item);
       let precio = numOf(row[col.precio]);
+      /* El C. VENTA que es el costo + IVA no es precio de venta: se queda el
+         nuestro, o sin precio si no había. */
+      if (col.costo >= 0 && sospechaDePrecio(precio, row[col.costo])) precio = ant ? numOf(ant.precio) : 0;
       if (ant && editadoAMano.has(item) && numOf(ant.precio) !== precio) {
         precio = numOf(ant.precio);      // gana el precio corregido por el empleado
         conservados++;
@@ -385,12 +417,25 @@ window.Inventario = (function () {
      analizarArchivo() lee el Excel y compara SIN aplicar nada; devuelve las
      diferencias para que el empleado elija cuáles aplicar.
      ====================================================================== */
+  /* El C. VENTA del reporte que en realidad es el COSTO + 13 % de IVA (FelTec
+     lo trae así en cientos de productos), o que queda debajo del costo: no es
+     un precio de venta. Cruzado con las facturas de nov–dic 2026, los
+     productos así se cobran en caja a casi el doble. Si se aplicara, el
+     cliente vería el producto al costo. Devuelve '' si el precio es normal. */
+  function sospechaDePrecio(precio, costo) {
+    precio = numOf(precio); costo = numOf(costo);
+    if (!(precio > 0) || !(costo > 0)) return '';
+    if (Math.abs(precio - costo * 1.13) <= Math.max(costo * 1.13 * 0.011, 0.01)) return 'costo';
+    if (precio < costo) return 'bajo';
+    return '';
+  }
+
   async function analizarArchivo(file) {
     if (typeof XLSX === 'undefined') throw new Error('No se pudo cargar el lector de Excel (XLSX).');
     const buf = await file.arrayBuffer();
     const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
     const ws = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, blankrows: false });
+    const rows = reparaFilas(XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, blankrows: false }));
     if (!rows.length) throw new Error('El archivo está vacío.');
     const col = mapHeader(rows[0]);
     if (col.item < 0 || col.nombre < 0) throw new Error('No se encontraron las columnas ITEM y PRODUCTO en el archivo.');
@@ -407,6 +452,9 @@ window.Inventario = (function () {
         existencia: numOf(row[col.existencia]),
         precio: numOf(row[col.precio]),
         codigo: col.codigo >= 0 ? String(row[col.codigo] || '').trim() : '',
+        /* Solo para reconocer el precio que es el costo + IVA: el costo no
+           se guarda desde aquí ni se comparte. */
+        costo: col.costo >= 0 ? numOf(row[col.costo]) : 0,
       });
     }
 
@@ -414,7 +462,13 @@ window.Inventario = (function () {
     const nuevos = [], precios = [], iguales = [], cruces = [];
     for (const f of filas) {
       const actual = byItem.get(f.item);
-      if (!actual) { nuevos.push(f); continue; }
+      const sospecha = sospechaDePrecio(f.precio, f.costo);
+      if (!actual) {
+        /* Nuevo con el costo + IVA por precio: entra SIN precio (de baja)
+           hasta que alguien le ponga el de verdad. */
+        if (sospecha) { f.sospecha = sospecha; f.precioArchivo = f.precio; f.precio = 0; }
+        nuevos.push(f); continue;
+      }
       /* Con este ITEM el reporte trae OTRO producto. Ni su nombre ni su
          precio son de lo nuestro: no se ofrecen, se enseñan aparte. */
       if (esOtroProducto(nombreDeReporte(actual), f.nombre)) {
@@ -426,6 +480,7 @@ window.Inventario = (function () {
         precios.push({
           item: f.item, nombre: actual.nombre || f.nombre,
           actual: numOf(actual.precio), nuevo: f.precio, fila: f,
+          costo: f.costo, sospecha: sospecha,
         });
       } else iguales.push(f.item);
     }
@@ -1029,6 +1084,7 @@ window.Inventario = (function () {
                       viene en él se enseña para darlo de baja si se quiere. */
   function analizarConteoFilas(filas, op) {
     op = op || {};
+    filas = reparaFilas(filas);
 
     /* La hoja de conteo, o cualquier LISTADO DE PRODUCTOS que traiga el
        código de barras: el de un proveedor, uno actualizado a mano… Los
@@ -1261,18 +1317,28 @@ window.Inventario = (function () {
     const activosReales = productos.filter((p) => p.activo !== false && !esProvisional(p.item)).length;
     res.completo = !!op.completo || (activosReales > 0 && res.filas >= 0.8 * activosReales);
     res.fuera = [];
+    res.posteriores = [];
     if (res.completo) {
       const enLista = new Set();
       for (const r of res.conCodigo) enLista.add(String(r.item));
       for (const r of res.parecidos) enLista.add(String(r.item));
       for (const r of res.otroNombre) enLista.add(String(r.item));
       for (const r of res.ambiguos) for (const o of (r.opciones || [])) enLista.add(String(o.item));
+      /* FelTec numera sus productos en orden. Los que tienen un ITEM mayor
+         que todos los que casaron con el listado se crearon DESPUÉS de
+         sacarlo: no pueden venir en él, y darlos de baja sería un error. */
+      let ultimoItem = 0;
+      for (const r of res.conCodigo) { const n = Number(r.item); if (isFinite(n) && n > ultimoItem) ultimoItem = n; }
+      res.ultimoItemDelListado = ultimoItem;
       for (const p of productos) {
         if (p.activo === false || esProvisional(p.item) || enLista.has(String(p.item))) continue;
-        res.fuera.push({ item: p.item, nombre: p.nombre, codigo: p.codigo || '',
-                         existencia: numOf(p.existencia), precio: numOf(p.precio) });
+        const fila = { item: p.item, nombre: p.nombre, codigo: p.codigo || '',
+                       existencia: numOf(p.existencia), precio: numOf(p.precio) };
+        if (ultimoItem && Number(p.item) > ultimoItem) res.posteriores.push(fila);
+        else res.fuera.push(fila);
       }
       res.fuera.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+      res.posteriores.sort((a, b) => Number(a.item) - Number(b.item));
     }
     return res;
   }
@@ -4508,6 +4574,7 @@ window.Inventario = (function () {
     setMarca, setFicha, soltarFicha, fichaFijada, FICHA_CAMPOS,
     diferenciasConReporte,
     analizarConteo, analizarConteoFilas, analizarListadoDelSitio, listadoDelSitio,
+    reparaTexto, reparaFilas, sospechaDePrecio,
     aplicarConteo, setActivo, deBaja, altaProducto, setCodigo,
     parecidoNombres, esOtroProducto, esProvisional, nombreDeReporte, palabrasProducto: _palabrasProducto,
     respaldosLocales, respaldoLocal, respaldarAhora, descargarRespaldo,

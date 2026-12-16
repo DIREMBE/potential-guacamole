@@ -283,9 +283,10 @@ td{padding:7px 8px;border-bottom:1px solid var(--s100);vertical-align:middle}
           var d=(Number(r.actual)>0)?((r.nuevo-r.actual)/r.actual*100):0;
           var cls=r.nuevo>r.actual?'up':'down';
           var sig=r.nuevo>r.actual?'▲':'▼';
-          return '<tr><td><input type="checkbox" class="ck" data-g="precios" data-i="'+esc(r.item)+'" checked></td>'+
+          return '<tr><td><input type="checkbox" class="ck" data-g="precios" data-i="'+esc(r.item)+'"'+(r.sospecha?'':' checked')+'></td>'+
             '<td class="mono">'+esc(r.item)+'</td><td>'+esc(r.nombre)+'</td>'+
-            '<td class="mono">'+money(r.actual)+'</td><td class="mono"><b>'+money(r.nuevo)+'</b></td>'+
+            '<td class="mono">'+money(r.actual)+'</td><td class="mono"><b>'+money(r.nuevo)+'</b>'+
+            (r.sospecha?'<div style="font-size:12px;color:#c22e26">'+(r.sospecha==='costo'?'= costo + IVA':'debajo del costo')+': no es precio de venta</div>':'')+'</td>'+
             '<td class="'+cls+'">'+sig+' '+(Number(r.actual)>0?Math.abs(d).toFixed(1)+'%':'—')+'</td></tr>';
         }).join('')+'</tbody></table></div>', true);
     }
