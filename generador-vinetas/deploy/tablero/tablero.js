@@ -9,6 +9,10 @@
    política de seguridad en el index.html). Al cerrar la pestaña, se olvida.
    Lo único que se guarda (en este equipo) son los parámetros editables:
    días de entrega, de seguridad, de cobertura y si C. COMPRA trae IVA.
+   El reporte PDF de gerencia (/tablero/reporte.js) también se arma aquí y
+   se descarga a esta computadora. Para la parte del sitio web solo LEE del
+   sitio cuántas fotos y visitas hay (con la clave de quien entró); no manda
+   nada de las ventas.
 
    UNA SOLA PÁGINA, DOS VISTAS (la decide la ruta)
      /empleados/tablero/  -> rotación, existencias y pedido sugerido.
@@ -33,7 +37,7 @@
   var PESTANAS = GERENCIA
     ? [['resumen', 'Resumen'], ['rotacion', 'Rotación y pedido'], ['precios', 'Precios'],
        ['margenes', 'Márgenes'], ['clientes', 'Clientes'], ['vendedores', 'Vendedores'],
-       ['calidad', 'Calidad de datos']]
+       ['calidad', 'Calidad de datos'], ['reporte', 'Reporte PDF']]
     : [['rotacion', 'Rotación y pedido']];
   var pestana = GERENCIA ? 'resumen' : 'rotacion';
 
@@ -284,6 +288,10 @@
         nrc: textoDe(rec.nrc),
       },
       pagos: (Array.isArray(res.pagos) ? res.pagos : []).map(function (p) { return textoDe(p && p.codigo); }),
+      /* Con el monto de cada forma de pago (para el reporte). */
+      pagosDet: (Array.isArray(res.pagos) ? res.pagos : []).map(function (p) {
+        return { codigo: textoDe(p && p.codigo), monto: num(p && p.montoPago) };
+      }),
       condicion: textoDe(res.condicionOperacion),
       totalPagar: num(res.totalPagar != null ? res.totalPagar : res.montoTotalOperacion),
       lineas: lineas, sinIva: sinIva, conIva: conIva,
@@ -554,40 +562,10 @@
     d.inicio = fechas[0] || ''; d.fin = fechas[fechas.length - 1] || '';
     d.dias = d.inicio ? diasEntre(d.inicio, d.fin) + 1 : 0;
 
-    /* --- 7.3 Totales, por día, por hora --- */
-    var t = { sinIva: 0, conIva: 0, docs: ventas.length, lineas: 0 };
-    var porDia = {}, porHora = new Array(24).fill(0);
-    ventas.forEach(function (doc) {
-      t.sinIva += doc.sinIva; t.conIva += doc.conIva; t.lineas += doc.lineas.length;
-      var dd = porDia[doc.fecha] || (porDia[doc.fecha] = { sinIva: 0, conIva: 0, docs: 0 });
-      dd.sinIva += doc.sinIva; dd.conIva += doc.conIva; dd.docs++;
-      var h = parseInt(String(doc.hora).slice(0, 2), 10);
-      if (h >= 0 && h < 24) porHora[h]++;
-    });
-    t.ticket = t.docs ? t.conIva / t.docs : 0;
-    d.totales = t; d.porDia = porDia; d.porHora = porHora;
-
-    /* --- 7.4 Por producto (SIEMPRE por código) --- */
-    var prods = new Map();
-    ventas.forEach(function (doc) {
-      doc.lineas.forEach(function (l) {
-        if (!l.clave) return;
-        var p = prods.get(l.clave);
-        if (!p) {
-          p = { clave: l.clave, nombres: {}, cant: 0, sinIva: 0, conIva: 0, lineas: [] };
-          prods.set(l.clave, p);
-        }
-        p.nombres[l.desc] = (p.nombres[l.desc] || 0) + 1;
-        p.cant += l.cant; p.sinIva += l.sinIva; p.conIva += l.conIva;
-        p.lineas.push({ cant: l.cant, puCon: r2(l.puCon), efSin: l.cant ? l.sinIva / l.cant : 0,
-                        efCon: l.cant ? l.conIva / l.cant : 0 });
-      });
-    });
-    prods.forEach(function (p) {
-      var ns = Object.keys(p.nombres).sort(function (a, b) { return p.nombres[b] - p.nombres[a]; });
-      p.nombre = ns[0] || ''; p.listaNombres = ns;
-    });
-    d.prods = prods;
+    /* --- 7.3 y 7.4 Totales, por día, por hora y por producto --- */
+    var rv = resumirVentas(ventas);
+    d.totales = rv.totales; d.porDia = rv.porDia; d.porHora = rv.porHora; d.porHoraDinero = rv.porHoraDinero;
+    var prods = d.prods = rv.prods;
 
     /* --- 7.5 Rotación y pedido sugerido --- */
     d.filas = calcularRotacion(d);
@@ -614,6 +592,63 @@
     d.vendCampos = camposVendedor(d);
     d.campoVendedor = elegirCampoVendedor(d.vendCampos);
     return d;
+  }
+
+  /* Totales, por día, por hora y por producto (SIEMPRE por código) de un
+     grupo de documentos de venta. Lo usa el tablero con todo lo cargado y el
+     reporte PDF con el período elegido. */
+  function resumirVentas(ventas) {
+    var t = { sinIva: 0, conIva: 0, docs: ventas.length, lineas: 0 };
+    var porDia = {}, porHora = new Array(24).fill(0), porHoraDinero = new Array(24).fill(0);
+    var prods = new Map();
+    ventas.forEach(function (doc) {
+      t.sinIva += doc.sinIva; t.conIva += doc.conIva; t.lineas += doc.lineas.length;
+      var dd = porDia[doc.fecha] || (porDia[doc.fecha] = { sinIva: 0, conIva: 0, docs: 0 });
+      dd.sinIva += doc.sinIva; dd.conIva += doc.conIva; dd.docs++;
+      var h = parseInt(String(doc.hora).slice(0, 2), 10);
+      if (h >= 0 && h < 24) { porHora[h]++; porHoraDinero[h] += doc.conIva; }
+      doc.lineas.forEach(function (l) {
+        if (!l.clave) return;
+        var p = prods.get(l.clave);
+        if (!p) {
+          p = { clave: l.clave, nombres: {}, cant: 0, sinIva: 0, conIva: 0, lineas: [] };
+          prods.set(l.clave, p);
+        }
+        p.nombres[l.desc] = (p.nombres[l.desc] || 0) + 1;
+        p.cant += l.cant; p.sinIva += l.sinIva; p.conIva += l.conIva;
+        p.lineas.push({ cant: l.cant, puCon: r2(l.puCon), efSin: l.cant ? l.sinIva / l.cant : 0,
+                        efCon: l.cant ? l.conIva / l.cant : 0 });
+      });
+    });
+    t.ticket = t.docs ? t.conIva / t.docs : 0;
+    prods.forEach(function (p) {
+      var ns = Object.keys(p.nombres).sort(function (a, b) { return p.nombres[b] - p.nombres[a]; });
+      p.nombre = ns[0] || ''; p.listaNombres = ns;
+    });
+    return { totales: t, porDia: porDia, porHora: porHora, porHoraDinero: porHoraDinero, prods: prods };
+  }
+
+  /* Los mismos datos, pero solo con lo que cae entre dos fechas (inclusive).
+     El período cuenta TODOS sus días, también los que no hubo ventas. */
+  function datosDelPeriodo(desde, hasta) {
+    var dentro = function (doc) { return doc.fecha >= desde && doc.fecha <= hasta; };
+    var s = Object.assign({}, D);
+    s.ventas = D.ventas.filter(dentro);
+    s.anuladosReg = D.anuladosReg.filter(dentro);
+    s.invalidadosXls = D.invalidadosXls.filter(dentro);
+    s.compras14 = D.compras14.filter(dentro);
+    var rv = resumirVentas(s.ventas);
+    s.totales = rv.totales; s.porDia = rv.porDia; s.porHora = rv.porHora; s.porHoraDinero = rv.porHoraDinero;
+    s.prods = rv.prods;
+    s.inicio = desde; s.fin = hasta; s.dias = diasEntre(desde, hasta) + 1;
+    s.filas = calcularRotacion(s);
+    return s;
+  }
+  /* Corre una cuenta del tablero (las de vendedores leen D) con otros datos. */
+  function conDatos(s, fn) {
+    var antes = D;
+    D = s;
+    try { return fn(); } finally { D = antes; }
   }
 
   /* ======================= 7b. VENDEDORES ===============================
@@ -1036,7 +1071,7 @@
     }
     var fn = { resumen: pintarResumen, rotacion: pintarRotacion, precios: pintarPrecios,
                margenes: pintarMargenes, clientes: pintarClientes, vendedores: pintarVendedores,
-               calidad: pintarCalidad }[pestana];
+               calidad: pintarCalidad, reporte: pintarReporte }[pestana];
     box.innerHTML = '';
     (fn || pintarRotacion)(box);
   }
@@ -1869,6 +1904,32 @@
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Vendedores');
     XLSX.writeFile(wb, 'ventas-por-vendedor-' + hoyTexto() + '.xlsx');
+  }
+
+  /* ---------- 9.8 Reporte PDF (gerencia) ----------
+     El reporte vive en /tablero/reporte.js (solo lo carga la página de
+     gerencia). Aquí se le pasa lo que necesita del tablero; nada sale de
+     esta computadora. */
+  function pintarReporte(box) {
+    if (window.FSJReporte && window.FSJReporte.pintar) return window.FSJReporte.pintar(box);
+    box.innerHTML = '<div class="tb-aviso ama">No se pudo cargar el generador del reporte. Recargá la página.</div>';
+  }
+  if (GERENCIA) {
+    window.FSJTablero = {
+      datos: function () { return D; },
+      estado: function () { return ESTADO; },
+      param: function () { return P; },
+      periodo: datosDelPeriodo,
+      con: conDatos,
+      vendedores: calcularVendedores,
+      camposVendedor: function () { return D ? D.vendCampos : []; },
+      esVarios: esVarios,
+      error: mostrarError,
+      util: { dinero: dinero, nf: nf, pct: pct, r2: r2, fechaBonita: fechaBonita, sumarDias: sumarDias,
+              diasEntre: diasEntre, aUTC: aUTC, normEnc: normEnc, claveCodigo: claveCodigo,
+              codigoVisible: codigoVisible, esc: esc, hoyTexto: hoyTexto, MESES: MESES },
+      PAGOS: PAGOS, CONDICION: CONDICION, SEM_TXT: SEM_TXT,
+    };
   }
 
   /* ===================== ARRANQUE: arrastrar y elegir archivos ============= */

@@ -83,6 +83,17 @@ assets/vendor/           Librerías guardadas en el sitio (antes venían de
 
 ## Qué cambió en esta versión
 
+### Diciembre: reporte PDF semanal o mensual (gerencia)
+
+- **Tablero de gerencia → pestaña «Reporte PDF».** Con los mismos archivos de
+  FelTec arma un PDF de la semana, el mes, unas fechas o todo lo cargado, con
+  **todas** las métricas que se pueden sacar de ellos y la comparación con el
+  período anterior. Se arma en la computadora: ningún dato de ventas sale de
+  ella. Ver «Reporte PDF», dentro de «Tablero de ventas y pedidos».
+- **La portada tiene título** («Ferretería San José — Corinto, Morazán»),
+  descripción para Google, ícono y vista previa con la foto de la fachada al
+  compartir el enlace por WhatsApp.
+
 ### Diciembre: auditoría, marcador, listados y fotos
 
 La auditoría completa está en `generador-vinetas/AUDITORIA-DIC-2026.md` (fuera de
@@ -1471,7 +1482,7 @@ Si se cierra la pestaña, hay que volver a arrastrar los archivos.
 | Página | Quién | Qué enseña |
 |--------|-------|------------|
 | `/empleados/tablero/` | Todo el personal | Rotación, existencias y pedido sugerido. **Sin costos, márgenes ni clientes.** |
-| `/gerencia/tablero/` | Solo rol `admin` | Resumen, Rotación y pedido (con costo), Precios, Márgenes, Clientes, **Vendedores** y Calidad de datos |
+| `/gerencia/tablero/` | Solo rol `admin` | Resumen, Rotación y pedido (con costo), Precios, Márgenes, Clientes, **Vendedores**, Calidad de datos y **Reporte PDF** |
 
 **Los archivos** (la guía para los empleados está en `LEEME-TABLERO.md`):
 
@@ -1522,6 +1533,52 @@ anuladas) y **descarga en Excel** para la planilla y las comisiones. Si los
 documentos no traen vendedor, la pestaña lo dice y explica cómo tenerlo.
 Los empleados no ven esta pestaña.
 
+### Reporte PDF (gerencia)
+
+Pestaña **«Reporte PDF»** del tablero de gerencia. Se cargan los archivos como
+siempre, se elige el período y se pulsa **Descargar el reporte**:
+
+- **Semana** (lunes a domingo, solo las completas que hay en el ZIP), **mes**
+  (si el ZIP no lo trae entero, el reporte lo dice en la portada), **unas
+  fechas** o **todo lo cargado**.
+- **Comparar con el período anterior**: la semana o el mes de antes, del mismo
+  largo. Para tenerlo hay que exportar de FelTec **dos semanas o dos meses**; si
+  el ZIP no trae el período anterior, el reporte sale sin comparación.
+- **Incluir el sitio web**: lee del sitio (solo lectura, con tu clave) cuántos
+  productos hay publicados, cuántos tienen foto y los más vistos del catálogo.
+- **Nombres de clientes**: si se desmarca, salen como «Cliente 1, 2…» (para
+  pasárselo a alguien sin datos de clientes). Nunca se imprimen DUI ni NIT.
+
+**Lo que trae** (cada número viene de los archivos de FelTec; el glosario del
+final dice cómo se calcula):
+
+| Sección | Qué mide |
+|---|---|
+| Portada y resumen | 12 cifras con su cambio contra el período anterior y «Lo que hay que mirar»: las alertas del período en frases |
+| 1. Ventas | Con y sin IVA, IVA, documentos (facturas y créditos fiscales), ticket promedio y mediano, unidades, descuentos, contado y crédito, forma de pago, venta por día, día de la semana y hora, mejor y peor día, anulados y compras tipo 14 |
+| 2. Productos y categorías | Los 20 que más venden en dinero y los 15 en unidades, clasificación A/B/C y venta por categoría con su cambio |
+| 3. Precios y margen | Ventas debajo del precio habitual (lo que se dejó de cobrar), debajo del costo, margen bruto en $ y %, por categoría, los de más margen y los vendidos con pérdida, y cuánto de la venta se puede medir |
+| 4. Inventario y pedido | Valor a costo, días de inventario, cobertura, dinero parado, los 10 que más pesan en el valor, semáforo, pedido sugerido, urgentes, existencias negativas y C. VENTA = costo + IVA |
+| 5. Clientes | Identificados contra VARIOS, únicos, recurrentes, nuevos, con NRC, los 15 que más compran y cuánto pesan los 10 primeros |
+| 6. Vendedores | Cuánto vende y cómo vende cada uno (margen, lo que dejó de cobrar, clientes identificados, crédito, anuladas) y lo de cada uno |
+| 7. Sitio web | Catálogo publicado, fotos, los más vistos y si se vendieron en el período |
+| 8. Calidad de datos | Lo que se leyó, el cuadre con el Excel de ventas y los problemas del inventario |
+| 9. Glosario | Cómo se calcula cada número |
+
+**Dos cosas que conviene saber:**
+
+- El **inventario** es una foto del día del reporte de FelTec. La sección 4 usa
+  las ventas de todo lo cargado: más días, pedido más confiable.
+- Las existencias de **100,000 o más** (FelTec se las pone a la arena y la grava
+  para no controlarlas) no se cuentan en el valor ni en el dinero parado; el
+  reporte las lista aparte. Si un producto solo pesa más del 10 % del valor del
+  inventario, sale en rojo: casi siempre es la unidad mal puesta.
+
+El PDF se llama `reporte-semanal-AAAA-MM-DD-al-AAAA-MM-DD.pdf` (o mensual,
+periodo, completo). **Es confidencial:** trae ventas, costos, márgenes y
+clientes. En el equipo solo se guardan las opciones elegidas
+(`fsj-reporte-opciones`).
+
 **Quién entra.** Es el mismo candado del área de empleados (nombre + clave,
 comprobada en el servidor contra `FSJ_USUARIOS`). **No hace falta ninguna
 variable nueva.** El tablero de gerencia se abre solo con rol `admin`: para darle
@@ -1541,6 +1598,8 @@ gerencia/tablero/index.html      la página de gerencia (la misma, otra ruta)
 tablero/tablero.js               todo el tablero: lee los archivos, calcula y pinta
 tablero/tablero.css              los estilos
 tablero/acceso-tablero.js        el texto del candado según la página
+tablero/reporte.js               NUEVO · el reporte PDF (solo gerencia; usa jsPDF
+                                 de assets/vendor/)
 tablero/vendor/                  JSZip 3.10.1, SheetJS 0.18.5 y Chart.js 4.4.9,
                                  guardadas en el sitio (licencias en LICENCIAS.txt)
 ```

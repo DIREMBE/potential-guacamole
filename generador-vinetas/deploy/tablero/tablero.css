@@ -110,6 +110,15 @@ button,input,select{font:inherit}
 .tb-btn.pri{background:var(--naranja);border-color:var(--naranja);color:#fff}
 .tb-btn.pri:hover{background:var(--naranja-2);color:#fff}
 .tb-btn[disabled]{opacity:.5;cursor:default}
+/* Reporte PDF */
+.tb-filtros input[type=date]{padding:7px 8px;border:1px solid var(--linea-2);border-radius:7px;max-width:100%}
+#rp-fechas{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+#rp-fechas[hidden]{display:none}
+.tb-opciones{display:grid;gap:6px;margin:4px 0 12px;font-size:13.5px}
+.tb-opciones label{display:flex;gap:8px;align-items:flex-start;line-height:1.4}
+.tb-opciones input{margin-top:3px;flex:none}
+.tb-formato{margin:0;padding-left:20px;font-size:13.5px;line-height:1.5}
+.tb-formato li{margin:3px 0}
 .tb-cuenta{font-size:13px;color:var(--tx-2);margin:0 0 8px}
 
 /* ------------------------------- tablas ------------------------------- */
