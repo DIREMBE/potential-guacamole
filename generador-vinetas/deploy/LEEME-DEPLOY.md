@@ -1284,9 +1284,12 @@ ni base de datos detrás. Eso tiene una consecuencia directa:
 - **Google no indexa el área de empleados** (`robots.txt` + `noindex` + cabecera
   `X-Robots-Tag`), así que esas páginas no salen buscando en internet.
 - **Estos manuales ya no se pueden leer desde internet.** Van en la misma
-  carpeta que se publica y traen la tabla de claves; ahora `netlify.toml`
-  hace que el sitio responda “no existe” a cualquier archivo `.md`. En tu
-  computadora los sigues abriendo normal.
+  carpeta que se publica; `netlify.toml` hace que el sitio responda “no
+  existe” a cada uno (`LEEME-DEPLOY.md`, `COMO-INSTALAR.md`,
+  `LEEME-TABLERO.md`). En tu computadora los sigues abriendo normal.
+  *Diciembre 2026:* la regla de antes («/*.md») Netlify no la entendía y los
+  manuales se estaban sirviendo; ahora va una regla por archivo. Si agregas
+  otro `.md`, agrégale su regla. (No tenían claves.)
 
 ### Lo que te toca hacer a ti (10 minutos, y es lo que más rinde)
 

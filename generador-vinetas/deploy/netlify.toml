@@ -16,12 +16,26 @@
 # y se sirven en /api/fotos — así se ven en todos los dispositivos sin volver a
 # subir archivos al sitio.
 
-# Los manuales (LEEME-DEPLOY.md, COMO-INSTALAR.md) van en esta misma carpeta
-# porque son para ti, pero traen las claves de los empleados. Sin esto,
-# cualquiera podría leerlos escribiendo la dirección del archivo. Con esto el
-# sitio responde "no existe" y siguen sirviéndote a ti en tu computadora.
+# Los manuales van en esta misma carpeta porque son para ti, pero cuentan cómo
+# funciona el área de empleados. Sin esto, cualquiera podría leerlos
+# escribiendo la dirección del archivo. Con esto el sitio responde "no existe"
+# y siguen sirviéndote a ti en tu computadora.
+# Uno por uno: Netlify NO entiende «/*.md» (el * solo vale al final de la
+# ruta), y con esa regla los manuales se estuvieron sirviendo (dic 2026).
 [[redirects]]
-  from = "/*.md"
+  from = "/LEEME-DEPLOY.md"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/COMO-INSTALAR.md"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/LEEME-TABLERO.md"
   to = "/index.html"
   status = 404
   force = true

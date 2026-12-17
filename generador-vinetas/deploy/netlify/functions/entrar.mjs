@@ -70,7 +70,7 @@ export default async (req) => {
     if (!bruto) {
       pista = 'La variable FSJ_USUARIOS no está configurada en Netlify o no está disponible para Functions.';
     } else if (!usuarios.length) {
-      pista = 'La variable SÍ llega (' + bruto.length + ' caracteres) pero no se pudo leer ninguna ' +
+      pista = 'La variable SÍ llega pero no se pudo leer ninguna ' +
               'entrada. El formato es Nombre:clave:rol, separando personas con coma y sin espacios ' +
               'alrededor de los dos puntos. Ejemplo: Diego:suClave:admin,Carlos:otraClave:empleado';
     } else {
@@ -80,8 +80,9 @@ export default async (req) => {
     return json({
       ok: true,
       configurado: usuarios.length > 0,
+      /* Sin el largo de la variable: esto lo ve cualquiera, y el largo de
+         la lista de claves es una pista que no hace falta dar. */
       diagnostico: {
-        largoDeFSJ_USUARIOS: bruto.length,
         entradasLeidas: usuarios.length,
         pista: pista,
       },
