@@ -623,7 +623,7 @@ body.fx-abierta{overflow:hidden}
       return;
     }
     var h = '';
-    visibles.forEach(function(p){
+    visibles.forEach(function(p, i){
       /* Un grupo de medidas es UNA tarjeta: enseña la medida elegida. */
       var grupo = p.__grupo || null;
       if(grupo) p = medidaElegida(grupo, p);
@@ -633,7 +633,11 @@ body.fx-abierta{overflow:hidden}
       var nfotos = Inventario.cuantasFotos ? Inventario.cuantasFotos(p.item) : 0;
       h += '<article class="card'+(Inventario.enOferta(p)?' enoferta':'')+'" data-item="'+esc(p.item)+'">'+
              '<div class="ph" title="Ver la ficha">'+
-               (img ? '<img src="'+img+'" alt="'+esc(p.nombre)+'" loading="lazy">' : NOIMG)+
+               /* Las fotos de la primera fila se piden ya (y las dos primeras
+                  antes que nada): son lo primero que el cliente ve. Las demás,
+                  cuando se acercan a la pantalla. */
+               (img ? '<img src="'+img+'" alt="'+esc(p.nombre)+'"'+
+                      (i < 4 ? ' loading="eager"'+(i < 2 ? ' fetchpriority="high"' : '') : ' loading="lazy"')+'>' : NOIMG)+
                (nfotos > 1 ? '<span class="nfotos">'+nfotos+' fotos</span>' : '')+
                (Inventario.enOferta(p)
                  ? '<span class="tag oferta">&minus;'+Inventario.descuento(p)+'%</span>'

@@ -3767,8 +3767,11 @@ window.Inventario = (function () {
     const partes = full ? (d.partes || 0) : (d.partesCatalogo || d.partes || 0);
     if (!partes) return 0;
 
-    const todos = [];
-    for (let i = 0; i < partes; i++) {
+    /* Las partes se piden todas a la vez (antes, una detrás de otra: en el
+       celular eran 6 esperas seguidas antes de poder enseñar el catálogo) y
+       se juntan en su orden. Si una falla, falla todo, igual que antes. */
+    let llegadas = 0, recibidos = 0;
+    const trozos = await Promise.all(Array.from({ length: partes }, async (_, i) => {
       const cab = full ? { 'x-fsj-clave': clave } : undefined;
       /* Con la versión en la dirección: cada versión tiene la suya y nunca
          llega un trozo de la base anterior guardado en caché. */
@@ -3777,9 +3780,11 @@ window.Inventario = (function () {
       if (!r.ok) throw new Error('no llegó la parte ' + i + ' (' + r.status + ')');
       const t = await r.json();
       if (!t.ok || !Array.isArray(t.productos)) throw new Error('parte ' + i + ' vino mal');
-      for (const p of t.productos) todos.push(p);
-      if (typeof op.onPaso === 'function') op.onPaso({ parte: i + 1, partes, recibidos: todos.length });
-    }
+      llegadas++; recibidos += t.productos.length;
+      if (typeof op.onPaso === 'function') op.onPaso({ parte: llegadas, partes, recibidos });
+      return t.productos;
+    }));
+    const todos = [].concat(...trozos);
     if (!todos.length) return 0;
 
     const n = await importarBaseline({ generatedAt: nueva, count: todos.length, productos: todos },
@@ -4463,6 +4468,10 @@ window.Inventario = (function () {
     _bajarSeccion('marcas').catch(() => {});
     _bajarSeccion('variantes').catch(() => {});
 
+    /* El índice de fotos del sitio no depende de la base: se pide ya, a la
+       vez que ella, y se espera más abajo, donde se esperaba siempre. */
+    const indiceFotos = _cargarIndiceServidor();
+
     /* Primero, la base guardada EN EL SITIO: es la que puede ser más nueva
        que los archivos publicados, porque no hace falta publicar para
        cambiarla. Si no está disponible se sigue con los .json de siempre. */
@@ -4502,7 +4511,7 @@ window.Inventario = (function () {
       } catch (e) { /* no disponible */ }
     }
     // ¿Hay servidor de fotos? (Netlify) — si sí, las fotos son automáticas
-    await _cargarIndiceServidor();
+    await indiceFotos;
     /* El catálogo que ya se enseñó con lo guardado (evento 'local') no
        sabía qué productos tienen foto en el sitio: se avisa para que la
        cuadrícula y la ficha abierta las enseñen ya, sin esperar al final. */

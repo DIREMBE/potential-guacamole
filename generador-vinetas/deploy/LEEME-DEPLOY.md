@@ -98,6 +98,10 @@ assets/vendor/           Librerías guardadas en el sitio (antes venían de
   marcas pesan **la cuarta parte** (de 1.7 MB a 0.55 MB en la portada, sin que
   se note la diferencia), y el navegador las guarda una semana. El catálogo ya no
   «salta» mientras carga: se reserva el lugar de las categorías y las marcas.
+- **El catálogo abre antes la primera vez.** La base del sitio se baja en partes
+  (2,000 productos cada una) y antes se pedían una detrás de otra; ahora se piden
+  todas a la vez, igual que la lista de fotos, y las fotos de la primera fila van
+  antes que las demás. Vale también para el panel cuando baja la base.
 - **Contador de visitas propio, sin datos personales.** Cuenta visitas, de
   dónde llegan, celular o computadora, qué buscan en el catálogo (y lo que buscan
   y **no encuentran**), cotizaciones por WhatsApp y toques en Llamar y Cómo
