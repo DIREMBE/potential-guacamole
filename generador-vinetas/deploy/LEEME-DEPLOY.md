@@ -33,7 +33,12 @@ netlify/functions/       Funciones del servidor: entrada de empleados, fotos,
                          config.mjs, los ajustes que comparten todos los
                          equipos (proveedores, equivalentes, combos…), y
                          NUEVO · visitas.mjs, que cuenta qué productos se
-                         miran en el catálogo (para el carrusel de la portada).
+                         miran en el catálogo (para el carrusel de la portada),
+                         y NUEVO · metricas.mjs, el contador de visitas del
+                         sitio (ver «Métricas del sitio web»).
+medir.js                 NUEVO · El contador de visitas de la portada y el
+                         catálogo: sin cookies ni datos personales.
+favicon.ico              NUEVO · El ícono de la pestaña del navegador.
 sincronia.js             La barra de arriba de las pantallas internas, con el
                          único botón Guardar.
 cargando.js              NUEVO · La pantalla de carga (muro de bloques).
@@ -64,6 +69,9 @@ showcase-embed.html      NUEVO · el carrusel del inicio (se muestra dentro del
 imagenes-data.json       (lo generas tú) Fotos de producto publicadas.
 catalog-data.js          Catálogo anterior (lo sigue usando el home).
 support.js, assets/      Motor del sitio e imágenes.
+assets/fuentes/          NUEVO · Las letras del sitio (Anton, Barlow y Barlow
+                         Condensed), guardadas en el sitio en vez de pedirlas a
+                         Google. Licencias en assets/fuentes/LICENCIAS.txt.
 empleados/tablero/       NUEVO · TABLERO DE PEDIDOS (rotación, existencias y
                          pedido sugerido). Todo el personal.
 gerencia/tablero/        NUEVO · TABLERO DE GERENCIA: lo mismo + ventas,
@@ -82,6 +90,19 @@ assets/vendor/           Librerías guardadas en el sitio (antes venían de
 ---
 
 ## Qué cambió en esta versión
+
+### Diciembre: el sitio más rápido y con contador de visitas
+
+- **Más rápido en el celular.** Las letras se guardan en el sitio (antes se
+  pedían a Google y llegaban tarde), las fotos de la portada y los logos de
+  marcas pesan **la cuarta parte** (de 1.7 MB a 0.55 MB en la portada, sin que
+  se note la diferencia), y el navegador las guarda una semana. El catálogo ya no
+  «salta» mientras carga: se reserva el lugar de las categorías y las marcas.
+- **Contador de visitas propio, sin datos personales.** Cuenta visitas, de
+  dónde llegan, celular o computadora, qué buscan en el catálogo (y lo que buscan
+  y **no encuentran**), cotizaciones por WhatsApp y toques en Llamar y Cómo
+  llegar. Sale en la sección 7 del **Reporte PDF**. Ver «Métricas del sitio web».
+- **Ícono** en la pestaña del navegador.
 
 ### Diciembre: reporte PDF semanal o mensual (gerencia)
 
@@ -1544,8 +1565,9 @@ siempre, se elige el período y se pulsa **Descargar el reporte**:
 - **Comparar con el período anterior**: la semana o el mes de antes, del mismo
   largo. Para tenerlo hay que exportar de FelTec **dos semanas o dos meses**; si
   el ZIP no trae el período anterior, el reporte sale sin comparación.
-- **Incluir el sitio web**: lee del sitio (solo lectura, con tu clave) cuántos
-  productos hay publicados, cuántos tienen foto y los más vistos del catálogo.
+- **Incluir el sitio web**: lee del sitio (solo lectura, con tu clave) el
+  contador de visitas del período y del anterior, cuántos productos hay
+  publicados, cuántos tienen foto y los más vistos del catálogo.
 - **Nombres de clientes**: si se desmarca, salen como «Cliente 1, 2…» (para
   pasárselo a alguien sin datos de clientes). Nunca se imprimen DUI ni NIT.
 
@@ -1561,7 +1583,7 @@ final dice cómo se calcula):
 | 4. Inventario y pedido | Valor a costo, días de inventario, cobertura, dinero parado, los 10 que más pesan en el valor, semáforo, pedido sugerido, urgentes, existencias negativas y C. VENTA = costo + IVA |
 | 5. Clientes | Identificados contra VARIOS, únicos, recurrentes, nuevos, con NRC, los 15 que más compran y cuánto pesan los 10 primeros |
 | 6. Vendedores | Cuánto vende y cómo vende cada uno (margen, lo que dejó de cobrar, clientes identificados, crédito, anuladas) y lo de cada uno |
-| 7. Sitio web | Catálogo publicado, fotos, los más vistos y si se vendieron en el período |
+| 7. Sitio web | Visitas, páginas vistas, visitantes nuevos, tiempo por visita, cotizaciones por WhatsApp y su valor, % de visitas que cotizan, visitas por día y por hora, de dónde llegan, celular o computadora, qué hacen (fichas, agregados, WhatsApp, Llamar, Cómo llegar a cada tienda), lo que más buscan y lo que buscan sin encontrar, marcas y categorías; catálogo publicado, fotos, los más vistos y si se vendieron |
 | 8. Calidad de datos | Lo que se leyó, el cuadre con el Excel de ventas y los problemas del inventario |
 | 9. Glosario | Cómo se calcula cada número |
 
@@ -1603,6 +1625,58 @@ tablero/reporte.js               NUEVO · el reporte PDF (solo gerencia; usa jsP
 tablero/vendor/                  JSZip 3.10.1, SheetJS 0.18.5 y Chart.js 4.4.9,
                                  guardadas en el sitio (licencias en LICENCIAS.txt)
 ```
+
+## Métricas del sitio web
+
+La portada y el catálogo llevan un contador propio (`medir.js` →
+`/api/metricas`). **Se ve en el Reporte PDF, sección 7** (tablero de gerencia →
+Reporte PDF → «Incluir el sitio web»). Empezó a contar el día que se subió esta
+versión: los períodos anteriores salen sin datos del sitio.
+
+**Qué cuenta**, por día:
+
+- Visitas, páginas vistas, visitantes nuevos y tiempo con la página a la vista.
+- De dónde llegan (Google, Facebook, Instagram, WhatsApp, TikTok, otro sitio o
+  directo), si es celular, tableta o computadora, y a qué hora.
+- Lo que escriben en el buscador del catálogo y cuántos productos salieron; las
+  búsquedas que no dieron **ningún** producto van aparte.
+- Marcas y categorías que tocan, fichas abiertas, productos agregados.
+- Cotizaciones mandadas por WhatsApp: cuántas, cuántos productos, unidades y el
+  total a precio del catálogo.
+- Toques en WhatsApp, Llamar y Cómo llegar (casa matriz o El Constructor),
+  entradas desde el carrusel y por el enlace de un producto.
+
+**Qué NO guarda:** nombres, teléfonos, notas de la cotización, direcciones IP,
+cookies ni nada que diga quién es la persona. Los números largos que alguien
+escriba en el buscador (un teléfono) se borran. Solo se suman cantidades por día.
+
+**Qué no cuenta:**
+
+- Los robots (Google, los que revisan enlaces) ni los navegadores automáticos.
+- **Los equipos del personal:** al entrar con la clave al área de empleados, ese
+  equipo deja de contarse para siempre. Para apagarlo en un equipo sin entrar,
+  abre una vez `ferreteriasnjose.com/?nomedir=1` (y `?nomedir=0` para volver a
+  contarlo).
+
+**Quién lo lee:** solo rol `admin`, con su clave (`GET /api/metricas?desde=&hasta=`,
+hasta 400 días). Se guarda en Netlify Blobs (almacén `fsj-metricas`); cada día se
+junta en un solo registro la primera vez que se lee. Cuesta una llamada a la
+función por visita (al salir de la página), no por clic.
+
+**Fotos y letras en caché:** el navegador guarda las fotos de la portada, los
+logos de marcas y el ícono **7 días**, y las letras un año. Si reemplazas una de
+esas imágenes con **el mismo nombre de archivo**, algunos clientes pueden ver la
+vieja hasta una semana: mejor súbela con otro nombre. Las fotos de producto no
+cambian: siguen como antes.
+
+**Lo que este contador no ve** (y conviene activar, son gratis):
+
+- **Google Search Console**: qué buscan en Google antes de llegar, clics y
+  posición. Se crea una propiedad de tipo «Prefijo de URL» con
+  `https://ferreteriasnjose.com/` y se verifica con la etiqueta HTML (una línea
+  que se agrega en la portada).
+- **Perfil de Empresa de Google** (la ficha en Google Maps): llamadas, rutas y
+  clics al sitio desde Maps.
 
 ## Deploy en Netlify
 

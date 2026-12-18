@@ -6,9 +6,21 @@
 <title>Catálogo de productos — Ferretería San José</title>
 <meta name="description" content="Catálogo de productos de Ferretería San José. Arma tu cotización y confírmala por WhatsApp.">
 <link rel="icon" type="image/png" href="assets/emblem.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<!-- Letras guardadas en el sitio (antes venían de Google Fonts): llegan antes y no mueven la página. -->
+<link rel="preload" href="/assets/fuentes/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fuentes/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fuentes/anton-400.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fuentes/anton-400.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fuentes/barlow-400.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:500;font-display:swap;src:url(/assets/fuentes/barlow-500.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fuentes/barlow-600.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fuentes/barlow-700.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fuentes/barlow-condensed-400.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:500;font-display:swap;src:url(/assets/fuentes/barlow-condensed-500.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fuentes/barlow-condensed-600.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fuentes/barlow-condensed-700.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
 <style>
 :root{
   --ink:#0C2036; --ink-2:#102A42; --ink-3:#112B41;
@@ -33,6 +45,15 @@ header.top{position:sticky;top:0;z-index:50;background:#08182A;border-bottom:3px
 .brand .n{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:19px}
 .brand .s{font-size:12px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.08em}
 .top-actions{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+/* La barra de arriba nunca se parte en dos renglones: mientras llegan las letras,
+   el nombre de la ferretería se recorta (…) en vez de empujar toda la página. */
+.top-actions{flex-wrap:nowrap;flex-shrink:0;white-space:nowrap}
+.top-in .brand-link,.top-in .brand{min-width:0}
+.brand .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* En celulares angostos el logo ya lleva al inicio: «← Inicio» sobra y le
+   deja lugar al nombre. */
+@media (max-width:380px){.top-actions .lnk{display:none}}
+@media (max-width:340px){.brand .n{font-size:16px;letter-spacing:.03em}}
 /* En pantallas angostas el botón de cotización se achica para que el
    encabezado no empuje la página a lo ancho. */
 @media (max-width:430px){
@@ -59,7 +80,9 @@ header.top{position:sticky;top:0;z-index:50;background:#08182A;border-bottom:3px
 .search input::placeholder{color:var(--tx-3)}
 .chk{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--tx-2);white-space:nowrap;cursor:pointer;padding:0 4px}
 .chk input{accent-color:var(--orange);width:16px;height:16px}
-.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+/* Las categorías y las marcas se pintan después de cargar: se les guarda el
+   alto desde el principio para que los productos no salten hacia abajo. */
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin;min-height:34px}
 .cats::-webkit-scrollbar{height:6px}.cats::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:3px}
 .cat{flex:0 0 auto;background:var(--ink-2);border:1px solid var(--line);color:var(--tx-2);font-size:13px;font-weight:600;padding:7px 13px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:all .15s}
 .cat:hover{border-color:var(--line-2);color:var(--tx)}
@@ -69,7 +92,7 @@ header.top{position:sticky;top:0;z-index:50;background:#08182A;border-bottom:3px
 .marcas-band{background:#08182A;border-bottom:1px solid var(--line)}
 .marcas-in{max-width:1280px;margin:0 auto;padding:14px clamp(16px,4vw,40px) 16px}
 .marcas-h{font-size:11.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--tx-2);margin-bottom:10px}
-.marcas-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.marcas-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;min-height:64px}
 .marcas-row::-webkit-scrollbar{height:6px}.marcas-row::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:3px}
 .mk{flex:0 0 auto;width:118px;height:60px;display:flex;align-items:center;justify-content:center;background:#fff;border:0;border-radius:8px;padding:9px 13px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(12,32,54,.28),inset 0 0 20px 8px rgba(12,32,54,.26);transition:box-shadow .16s ease}
 .mk img{max-width:100%;max-height:30px;width:auto;object-fit:contain;display:block;pointer-events:none}
@@ -99,7 +122,7 @@ header.top{position:sticky;top:0;z-index:50;background:#08182A;border-bottom:3px
 .card.destacar{animation:destello 1.6s ease-out 2;border-color:var(--orange)}
 
 /* ---------- Grid de productos ---------- */
-main{max-width:1280px;margin:0 auto;padding:22px clamp(16px,4vw,40px) 80px}
+main{max-width:1280px;margin:0 auto;padding:22px clamp(16px,4vw,40px) 80px;min-height:70vh}  /* el pie no salta mientras carga */
 .count-line{color:var(--tx-2);font-size:13.5px;margin:0 0 16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:16px}
 .card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
@@ -341,6 +364,7 @@ body.fx-abierta{overflow:hidden}
 <body>
 <!-- Pantalla de carga: solo se ve si la página tarda -->
 <script src="cargando.js" data-espera="inventario"></script>
+<script src="/medir.js" defer></script>
 
 <header class="top">
   <div class="top-in">
@@ -440,6 +464,10 @@ body.fx-abierta{overflow:hidden}
   var PAGE = 24;
 
   var $ = function(id){ return document.getElementById(id); };
+  /* Cuánto se usa el catálogo (ver medir.js): solo sumas, nada de quién. */
+  function medir(t, d){
+    try{ if(window.FSJMedir) FSJMedir.evento(t, d); else (window.__fsjm = window.__fsjm || []).push([t, d]); }catch(e){}
+  }
   var money = function(n){ return 'US$' + (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); };
   var esc = function(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){
     return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); };
@@ -556,6 +584,10 @@ body.fx-abierta{overflow:hidden}
   }
   function enviarWA(){
     if(!Object.keys(cart).length){ toast('Agrega productos primero.'); return; }
+    /* Solo cuántos productos y por cuánto: el nombre, el teléfono y la nota
+       que escribe el cliente no se cuentan ni salen de su teléfono. */
+    medir('cotizacion', { productos: Object.keys(cart).length, unidades: cartCount(), total: cartTotal(),
+      sinPrecio: Object.keys(cart).filter(function(k){ return !(cart[k].precio > 0); }).length });
     var url = 'https://wa.me/' + WA + '?text=' + encodeURIComponent(buildMessage());
     window.open(url, '_blank', 'noopener');
   }
@@ -580,6 +612,7 @@ body.fx-abierta{overflow:hidden}
       return;
     }
     lista = agruparMedidas(Inventario.catalogo(filtro));
+    medir('busqueda', { q: filtro.q || '', n: lista.length });
     var visibles = lista.slice(0, mostrados);
     $('count-line').innerHTML = lista.length
       ? '<b>' + lista.length.toLocaleString('es-SV') + '</b> producto(s)' + (filtro.categoria ? ' en ' + esc(filtro.categoria) : '')
@@ -745,6 +778,7 @@ body.fx-abierta{overflow:hidden}
   function irAlProducto(p){
     if(!p) return;
     cerrarSug();
+    medir('elegido');      // lo que se escribió sí fue una búsqueda; el nombre que se pone ahora, no
     $('q').value = p.nombre;
     filtro.q = p.nombre;
     filtro.categoria = '';
@@ -1119,6 +1153,7 @@ body.fx-abierta{overflow:hidden}
      y una vez por producto y por visita al sitio. */
   function contarVisita(item, tipo){
     tipo = tipo || 'ficha';
+    medir(tipo === 'cotizacion' ? 'agregar' : 'ficha');
     try{
       var k = 'fsj-visto-'+tipo+'-'+item;
       if(sessionStorage.getItem(k)) return;
@@ -1186,6 +1221,7 @@ body.fx-abierta{overflow:hidden}
   $('f-img').addEventListener('change', function(e){ filtro.soloConImagen = e.target.checked; mostrados = PAGE; renderGrid(); });
   $('cats').addEventListener('click', function(e){
     var b = e.target.closest('.cat'); if(!b) return;
+    if(b.dataset.c) medir('categoria', b.dataset.c);
     filtro.categoria = b.dataset.c || ''; mostrados = PAGE; renderCats(); renderGrid();
   });
 
@@ -1222,6 +1258,7 @@ body.fx-abierta{overflow:hidden}
     var b = e.target.closest('.mk'); if(!b) return;
     var q = b.dataset.q;
     if(String(filtro.q || '').trim().toLowerCase() === q) q = '';   // volver a tocar quita el filtro
+    if(q) medir('marca', q);
     filtro.q = q;
     filtro.categoria = '';
     filtro.soloConExistencia = false; $('f-stock').checked = false;
@@ -1249,7 +1286,7 @@ body.fx-abierta{overflow:hidden}
     e.preventDefault();
     abrirFicha(c.dataset.item);
   });
-  $('more').addEventListener('click', function(){ mostrados += PAGE; renderGrid(); });
+  $('more').addEventListener('click', function(){ medir('masProductos'); mostrados += PAGE; renderGrid(); });
   $('btn-cart').addEventListener('click', function(){ openCart(true); });
   $('btn-close').addEventListener('click', function(){ openCart(false); });
   $('ov').addEventListener('click', function(){ openCart(false); });

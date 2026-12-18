@@ -69,6 +69,9 @@ window.FSJAuth = (function () {
       sessionStorage.setItem(CLAVE_VIEJA, '1');
     } catch (e) {}
     recordar(sesion.nombre);
+    /* Un equipo donde entra un empleado no se cuenta en las métricas del
+       sitio (ver medir.js): sus vueltas por el catálogo no son clientes. */
+    try { localStorage.setItem('fsj-no-medir', '1'); } catch (e) {}
     return sesion;
   }
 

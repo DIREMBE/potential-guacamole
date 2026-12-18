@@ -8,9 +8,10 @@
    esos datos, para el período elegido, y lo compara con el período anterior
    si los archivos lo cubren. El PDF se arma en esta computadora y se
    descarga aquí: las ventas no se mandan a ningún lado.
-   Lo único que se pide al sitio (si se marca «Incluir el sitio web») es
-   cuántas fotos y cuántas visitas hay en el catálogo: se LEE con la clave de
-   quien entró y no se manda nada de las ventas.
+   Lo único que se pide al sitio (si se marca «Incluir el sitio web») son sus
+   contadores: fotos, visitas del catálogo y el contador de visitas de
+   /api/metricas (sin datos personales). Se LEE con la clave de quien entró
+   y no se manda nada de las ventas.
 
    EL FORMATO (las secciones del PDF, en este orden)
      Portada  Período, con qué se compara y «Lo que hay que mirar».
@@ -28,8 +29,10 @@
      5. Clientes          identificados y VARIOS, recurrentes, nuevos,
                           crédito fiscal, los que más compran, concentración.
      6. Vendedores        cuánto vende y cómo vende cada uno.
-     7. Sitio web         catálogo publicado, fotos, lo más visto y si se
-                          vendió.
+     7. Sitio web         visitas, origen, dispositivo, horas, búsquedas y lo
+                          que no se encuentra, cotizaciones por WhatsApp,
+                          Llamar y Cómo llegar; catálogo publicado, fotos,
+                          lo más visto y si se vendió.
      8. Calidad de datos  lo que se leyó, el cuadre con FelTec y los avisos.
      9. Glosario          cómo se calcula cada número.
 
@@ -387,8 +390,10 @@
     return q;
   }
 
-  /* Lo que se lee del sitio: solo contadores (sin mandar nada de las ventas). */
-  function leerSitio() {
+  /* Lo que se lee del sitio: solo contadores (sin mandar nada de las ventas).
+     per y antWeb son las fechas: el contador del sitio no depende de los
+     archivos, así que el período anterior se pide aunque el ZIP no lo traiga. */
+  function leerSitio(per, antWeb) {
     var pin = '';
     try { var u = window.FSJAuth && window.FSJAuth.usuario(); pin = (u && u.pin) || ''; } catch (e) {}
     var j = function (url, h) {
@@ -396,12 +401,65 @@
         return r.ok ? r.json() : Promise.reject(new Error('respuesta ' + r.status));
       });
     };
+    var conClave = function (url) {
+      return pin ? j(url, { 'x-fsj-clave': pin }).catch(function (e) { return { error: e.message }; })
+                 : Promise.resolve({ error: 'sin clave' });
+    };
+    var met = function (p) { return p ? conClave('/api/metricas?desde=' + p.desde + '&hasta=' + p.hasta) : Promise.resolve(null); };
     return Promise.all([
       j('/api/base').catch(function () { return null; }),
       j('/api/fotos').catch(function () { return null; }),
-      pin ? j('/api/visitas?top=30&conteo=1', { 'x-fsj-clave': pin }).catch(function (e) { return { error: e.message }; })
-          : Promise.resolve({ error: 'sin clave' }),
-    ]).then(function (r) { return { base: r[0], fotos: r[1], visitas: r[2] }; });
+      conClave('/api/visitas?top=30&conteo=1'),
+      met(per), met(antWeb),
+    ]).then(function (r) { return { base: r[0], fotos: r[1], visitas: r[2], met: r[3], metAnt: r[4] }; });
+  }
+  /* El período anterior para el contador del sitio: igual que periodoAnterior,
+     pero sin pedir que los archivos lo cubran. */
+  function anteriorWeb(per) {
+    var desde, hasta;
+    if (per.tipo === 'mes' && per.mes && per.mes.completo) {
+      desde = mesAnterior(per.mes.mes) + '-01'; hasta = finDeMes(desde);
+    } else {
+      hasta = U.sumarDias(per.desde, -1); desde = U.sumarDias(per.desde, -per.dias);
+    }
+    return { desde: desde, hasta: hasta, nombre: 'del ' + rango(desde, hasta) };
+  }
+  /* El contador del sitio, ya ordenado para el reporte (o null si no hay). */
+  var NOMBRE_ORIGEN = { google: 'Google', bing: 'Bing', 'otro buscador': 'Otro buscador', facebook: 'Facebook', instagram: 'Instagram',
+                        whatsapp: 'WhatsApp', tiktok: 'TikTok', youtube: 'YouTube', x: 'X (Twitter)', 'otro sitio': 'Otro sitio',
+                        directo: 'Directo o enlace guardado' };
+  var NOMBRE_DISP = { movil: 'Celular', tableta: 'Tableta', pc: 'Computadora' };
+  var NOMBRE_PAG = { inicio: 'Portada', catalogo: 'Catálogo', otra: 'Otras páginas' };
+  function resumenWeb(r) {
+    if (!r || !r.ok || !r.total) return null;
+    var t = r.total, ev = t.ev || {};
+    var s = function (k) { return suma(r.dias || [], function (x) { return Number(x[k]) || 0; }); };
+    var lista = function (mapa, nombres) {
+      return Object.keys(mapa || {}).map(function (k) { return { k: nombres ? (nombres[k] || k) : k, n: Number(mapa[k]) || 0 }; })
+        .filter(function (x) { return x.n > 0; }).sort(porDesc('n'));
+    };
+    /* El contador guarda marcas y categorías en minúscula: «truper» se muestra «Truper». */
+    var nombres = function (l) { l.forEach(function (x) { x.k = x.k.replace(/(^|[\s\-\/])([a-zñ])/g, function (z, p, c) { return p + c.toUpperCase(); }); }); return l; };
+    var visitas = t.visitas || 0, cot = ev.cotizaciones || 0;
+    return {
+      desde: r.desde, hasta: r.hasta, inicio: r.inicio, dias: r.dias || [],
+      visitas: visitas, paginas: t.paginas || 0, nuevos: t.nuevos || 0, seg: t.seg || 0,
+      porVisita: visitas ? (t.paginas || 0) / visitas : 0, pctNuevos: visitas ? (t.nuevos || 0) / visitas : null,
+      segVisita: visitas ? (t.seg || 0) / visitas : 0,
+      cot: cot, cotTotal: t.cotTotal || 0, tasaCot: visitas ? cot / visitas : null,
+      contactos: (ev.wa || 0) + (ev.waFicha || 0) + (ev.llamar || 0) + (ev.llegar || 0),
+      busquedas: s('busquedas'), sinResultado: s('sinResultado'),
+      ev: ev, origen: lista(t.origen, NOMBRE_ORIGEN), disp: lista(t.disp, NOMBRE_DISP), pag: lista(t.pag, NOMBRE_PAG),
+      ref: lista(t.ref), busq: lista(t.busq), sinRes: lista(t.sinRes), marcas: nombres(lista(t.marcas)), cats: nombres(lista(t.cats)),
+      horas: t.horas || {}, sinResMapa: t.sinRes || {},
+    };
+  }
+  /* Segundos a «2 min 10 s». */
+  function duracion(seg) {
+    seg = Math.round(seg || 0);
+    if (seg < 60) return seg + ' s';
+    var m = Math.floor(seg / 60), s = seg % 60;
+    return m + ' min' + (s ? ' ' + s + ' s' : '');
   }
 
   function leerEmblema() {
@@ -462,6 +520,17 @@
       ' de lo vendido: ' + nf(M.margenes.sinCostoVendidos) + ' productos vendidos no tienen C. COMPRA en FelTec.');
     if (v.anulados.n) l.push(nf(v.anulados.n) + ' documentos anulados o invalidados (' + d(v.anulados.v) + '); ' + pc(v.tasaAnul) + ' de lo facturado.');
     if (M.clientes.pctIdent < 0.5 && v.docs) l.push('El ' + pc(1 - M.clientes.pctIdent) + ' de las facturas va a «VARIOS»: no se sabe quién compra.');
+    var wm = M.web && M.web.m;
+    if (wm && wm.visitas) {
+      var cel = wm.disp.filter(function (x) { return x.k === NOMBRE_DISP.movil; })[0];
+      var xv = M.web.ma ? variacion(wm.visitas, M.web.ma.visitas) : null;
+      l.push('El sitio tuvo ' + nf(wm.visitas) + ' visitas' + (xv != null ? ' (' + pctTxt(xv) + ' frente al período anterior)' : '') +
+        (cel ? ', el ' + pc(cel.n / wm.visitas) + ' desde el celular' : '') + '; se mandaron ' + nf(wm.cot) + ' cotizaciones por WhatsApp' +
+        (wm.cotTotal ? ' por ' + d(wm.cotTotal) : '') + '.');
+    }
+    if (wm && wm.sinRes.length) l.push('Lo que más buscaron en el catálogo sin encontrarlo: ' +
+      wm.sinRes.slice(0, 4).map(function (x) { return '«' + x.k + '» (' + nf(x.n) + ')'; }).join(', ') +
+      '. Revisá si existe con otro nombre o si conviene traerlo.');
     if (M.web && M.web.vistosSinVenta && M.web.vistosSinVenta.length) l.push(nf(M.web.vistosSinVenta.length) +
       ' de los productos más vistos en el catálogo no se vendieron en el período (ver la sección 7).');
     return l;
@@ -683,6 +752,121 @@
     return url;
   }
   function ejeDinero() { return { ticks: { callback: function (v) { return '$' + U.nf(v); } } }; }
+
+  /* Sección 7, primera parte: el contador de visitas del sitio (medir.js). */
+  function seccionVisitas(doc, w, per) {
+    var d = U.dinero, nf = U.nf, pc = U.pct, m = w.m, ma = w.ma;
+    doc.sub('Visitas en el período');
+    if (!w.met || w.met.error) {
+      doc.nota('No se pudo leer el contador de visitas del sitio (' + ((w.met && w.met.error) || 'sin respuesta') + '). ' +
+        'Hace falta entrar con la clave de gerencia y tener internet.');
+      return;
+    }
+    if (!m || !m.inicio || m.inicio > per.hasta) {
+      doc.nota(m && m.inicio ? 'El contador del sitio empezó a contar el ' + U.fechaBonita(m.inicio) + ': este período es anterior.'
+                             : 'El contador del sitio todavía no ha contado ninguna visita.');
+      return;
+    }
+    if (m.inicio > per.desde) doc.nota('El contador del sitio empezó el ' + U.fechaBonita(m.inicio) + ': los números de esta sección son solo desde ese día.');
+    else if (m.desde > per.desde) doc.nota('El contador se lee hasta 400 días: los números de esta sección son del ' + rango(m.desde, m.hasta) + '.');
+    var dif = function (act, ant) {
+      if (!ma) return null;
+      var x = variacion(act, ant);
+      return x == null ? null : { t: pctTxt(x) + ' vs anterior', bueno: Math.abs(x) < 0.0005 ? null : x > 0 };
+    };
+    var difPts = function (act, ant) {
+      if (!ma || act == null || ant == null) return null;
+      var x = (act - ant) * 100;
+      return { t: (x >= 0 ? '+' : '') + x.toFixed(1) + ' puntos vs anterior', bueno: Math.abs(x) < 0.05 ? null : x > 0 };
+    };
+    var a = ma || {};
+    doc.kpis([
+      { v: nf(m.visitas), l: 'Visitas', d: dif(m.visitas, a.visitas), color: C.nar },
+      { v: nf(m.paginas), l: 'Páginas vistas (' + nf(m.porVisita, 1) + ' por visita)', d: dif(m.paginas, a.paginas) },
+      { v: m.pctNuevos == null ? '—' : pc(m.pctNuevos), l: 'Visitantes nuevos (' + nf(m.nuevos) + ')', d: difPts(m.pctNuevos, a.pctNuevos) },
+      { v: duracion(m.segVisita), l: 'Tiempo promedio por visita', d: dif(m.segVisita, a.segVisita) },
+      { v: nf(m.cot), l: 'Cotizaciones por WhatsApp', d: dif(m.cot, a.cot), color: C.nar },
+      { v: d(m.cotTotal), l: 'Valor cotizado (a precio del catálogo)', d: dif(m.cotTotal, a.cotTotal) },
+      { v: m.tasaCot == null ? '—' : pc(m.tasaCot), l: 'Visitas que mandan una cotización', d: difPts(m.tasaCot, a.tasaCot) },
+      { v: nf(m.contactos), l: 'Toques en WhatsApp, Llamar y Cómo llegar', d: dif(m.contactos, a.contactos) },
+    ], 4);
+    if (ma) doc.nota('Comparado con el ' + w.antWeb.nombre.replace(/^del /, '') + '.');
+    else if (w.metAnt && w.metAnt.ok) doc.nota('Sin comparación: el contador no cubre completo el período anterior.');
+
+    if (!m.visitas) { doc.nota('No hubo visitas contadas en el período.'); return; }
+
+    /* Por día */
+    if (m.dias.length > 1) {
+      doc.sub('Visitas y cotizaciones por día', 60);
+      doc.imagen(grafica({ type: 'bar', data: {
+        labels: m.dias.map(function (x) { return +x.fecha.slice(8, 10) + ' ' + U.MESES[+x.fecha.slice(5, 7) - 1]; }),
+        datasets: [{ label: 'Visitas', data: m.dias.map(function (x) { return x.visitas; }), backgroundColor: '#0475BB' },
+                   { label: 'Cotizaciones', data: m.dias.map(function (x) { return x.cotizaciones; }), backgroundColor: '#F15930' }] },
+        options: { plugins: { legend: { display: true, position: 'top' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } },
+        186, 52), 52);
+    }
+    /* Por hora */
+    var horas = [], hMin = 6, hMax = 20;
+    Object.keys(m.horas).forEach(function (h) { if (m.horas[h] > 0) { hMin = Math.min(hMin, +h); hMax = Math.max(hMax, +h); } });
+    for (var h = hMin; h <= hMax; h++) horas.push(h);
+    doc.sub('A qué hora entran (hora de El Salvador)', 50);
+    doc.imagen(grafica({ type: 'bar', data: { labels: horas.map(function (h) { return h + ' h'; }),
+      datasets: [{ data: horas.map(function (h) { return Number(m.horas[String(h)]) || 0; }), backgroundColor: '#0475BB' }] },
+      options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } }, 186, 42), 42);
+
+    /* De dónde y con qué */
+    var conPct = function (l, tot) { return l.map(function (x) { return [x.k, nf(x.n) + ' (' + pc(tot ? x.n / tot : 0) + ')']; }); };
+    doc.sub('De dónde llegan');
+    doc.cifras(conPct(m.origen, m.visitas), 2);
+    if (m.ref.length) {
+      doc.texto('Otros sitios que mandaron visitas', { negrita: true, tam: 8.6, despues: 1 });
+      doc.cifras(m.ref.slice(0, 10).map(function (x) { return [x.k, nf(x.n)]; }), 2);
+    }
+    doc.sub('Con qué entran y qué páginas ven');
+    doc.cifras(conPct(m.disp, m.visitas).concat(m.pag.map(function (x) { return ['Vistas de ' + x.k.toLowerCase(), nf(x.n)]; })), 2);
+
+    /* Qué hacen */
+    var ev = m.ev, n = function (k) { return nf(ev[k] || 0); };
+    doc.sub('Qué hacen en el sitio');
+    doc.cifras([
+      ['Fichas de producto abiertas', n('ficha')], ['Productos agregados a la cotización', n('agregar')],
+      ['Cotizaciones mandadas por WhatsApp', n('cotizaciones')], ['Valor promedio por cotización', m.cot ? d(m.cotTotal / m.cot) : '—'],
+      ['Productos por cotización (promedio)', m.cot ? nf((ev.cotProductos || 0) / m.cot, 1) : '—'], ['Unidades cotizadas', n('cotUnidades')],
+      ['Productos cotizados sin precio en el catálogo', n('cotSinPrecio'), ev.cotSinPrecio ? C.ama : null], ['Búsquedas', nf(m.busquedas)],
+      ['Búsquedas sin ningún resultado', nf(m.sinResultado) + (m.busquedas ? ' (' + pc(m.sinResultado / m.busquedas) + ')' : ''), m.sinResultado ? C.rojo : null],
+      ['«Ver más productos»', n('masProductos')],
+      ['Botón de WhatsApp (general)', n('wa')], ['WhatsApp desde la ficha de un producto', n('waFicha')],
+      ['Toques en «Llamar»', n('llamar')], ['«Cómo llegar» (total)', n('llegar')],
+      ['   a la casa matriz', n('llegarMatriz')], ['   a El Constructor', n('llegarConstructor')],
+      ['Entradas desde el carrusel de la portada', n('carrusel')], ['Entradas por el enlace de un producto', n('enlaceProducto')],
+    ], 2);
+
+    /* Búsquedas */
+    var tablaBusq = function (lista, conSin) {
+      var cols = [{ t: '#', w: 0.4, a: 'r' }, { t: 'Lo que escribieron', w: 4 }, { t: 'Veces', w: 0.9, a: 'r' }];
+      if (conSin) cols.push({ t: 'Sin resultado', w: 1.1, a: 'r' });
+      doc.tabla(cols, lista.slice(0, 20).map(function (x, i) {
+        var f = [String(i + 1), x.k, nf(x.n)];
+        if (conSin) { var s = Number(m.sinResMapa[x.k]) || 0; f.push(s ? { t: nf(s), c: C.rojo } : '0'); }
+        return f;
+      }));
+    };
+    doc.sub('Lo que más buscan en el catálogo');
+    tablaBusq(m.busq, true);
+    doc.sub('Lo que buscan y NO encuentran');
+    if (m.sinRes.length) {
+      tablaBusq(m.sinRes, false);
+      doc.nota('Cada búsqueda que no dio ningún producto. Puede que el producto exista con otro nombre (agregale ese nombre) o que no lo tengan (vale la pena traerlo).');
+    } else doc.nota('Ninguna búsqueda se quedó sin resultado en el período.');
+    if (m.marcas.length) {
+      doc.sub('Marcas que más tocan');
+      doc.cifras(m.marcas.slice(0, 12).map(function (x) { return [x.k, nf(x.n)]; }), 3);
+    }
+    if (m.cats.length) {
+      doc.sub('Categorías que más abren');
+      doc.cifras(m.cats.slice(0, 12).map(function (x) { return [x.k, nf(x.n)]; }), 3);
+    }
+  }
 
   /* ===================== 5. EL REPORTE, SECCIÓN POR SECCIÓN =============== */
   function armar(M, emblema) {
@@ -1022,10 +1206,12 @@
     }
 
     /* ---------- 7. Sitio web ---------- */
-    doc.seccion('7. Sitio web', 'Lo que se puede medir hoy del catálogo en ferreteriasnjose.com.');
+    doc.seccion('7. Sitio web', 'Quién entra a ferreteriasnjose.com, qué busca, qué cotiza, y cómo está el catálogo publicado.');
     var w = M.web;
     if (!w) doc.nota('No se incluyó el sitio web en este reporte.');
     else {
+      seccionVisitas(doc, w, per);
+      doc.sub('El catálogo publicado');
       var base = w.base && w.base.hay ? w.base : {}, nFotos = w.fotos && w.fotos.items ? w.fotos.items.length : null;
       doc.cifras([
         ['Productos publicados en el catálogo', base.countCatalogo != null ? nf(base.countCatalogo) : '—'],
@@ -1047,11 +1233,11 @@
         doc.nota('Las visitas cuentan cada vez que alguien abre la ficha de un producto (agregarlo a la cotización vale 3). ' +
           'Son de los últimos 30 días, no del período del reporte.');
       }
-      doc.sub('Lo que todavía no se mide');
-      doc.lista(['Cuántas personas entran al sitio y desde dónde llegan (Google, Facebook, WhatsApp).',
-        'Qué buscan en el catálogo, y sobre todo lo que buscan y NO encuentran.',
-        'Cuántas cotizaciones se mandan por WhatsApp y cuántos tocan «Llamar» o «Cómo llegar».',
-        'Cómo aparece la ferretería en Google (búsquedas, clics y posición) y en Google Maps.'], { tam: 8.6 });
+      doc.sub('Lo que no se cuenta');
+      doc.lista(['Los equipos donde alguien del personal entró con su clave, ni los robots (Google, los que revisan enlaces).',
+        'Quién visita: no se guardan nombres, teléfonos, direcciones IP ni cookies. Las cotizaciones se cuentan sin el nombre ni el número del cliente.',
+        'Cómo aparece la ferretería en Google (qué buscan antes de llegar, clics y posición): eso lo da Google Search Console.',
+        'Las llamadas y los «cómo llegar» que se piden desde la ficha de Google Maps: eso lo da el Perfil de Empresa de Google.'], { tam: 8.6 });
     }
 
     /* ---------- 8. Calidad de datos ---------- */
@@ -1113,6 +1299,13 @@
      ['Cliente nuevo', 'Identificado en este período que no compró en el período anterior.'],
      ['Venta por día trabajado', 'Venta del vendedor ÷ días en que facturó algo.'],
      ['Comparación', 'Contra el período anterior del mismo largo (la semana anterior, o el mes anterior completo). Solo si los archivos lo traen completo.'],
+     ['Visita (sitio web)', 'Cada vez que alguien abre el sitio en una pestaña. Si vuelve otro día, o cierra y vuelve a entrar, es otra visita. No cuenta al personal ni a los robots.'],
+     ['Página vista', 'Cada página que se abre dentro de una visita (la portada, el catálogo…).'],
+     ['Visitante nuevo', 'Visita de un navegador que nunca había entrado (o que borró sus datos).'],
+     ['Tiempo por visita', 'Solo el tiempo con la página a la vista, sumando todas las páginas de la visita.'],
+     ['Búsqueda', 'Lo que se escribió en el buscador del catálogo y quedó así al menos un segundo. Las sugerencias que se eligen y las marcas no cuentan como búsqueda.'],
+     ['Búsqueda sin resultado', 'Búsqueda que no mostró ningún producto.'],
+     ['Visitas que cotizan', 'Cotizaciones mandadas por WhatsApp ÷ visitas. El valor cotizado es a precio del catálogo, no lo que se terminó vendiendo.'],
     ].forEach(function (x) { doc.texto(x[0], { negrita: true, tam: 8.8, despues: 0.3 }); doc.texto(x[1], { tam: 8.6, color: C.gris, despues: 2.2 }); });
 
     return doc.cerrar('Ferretería San José · ' + titulo + ' · ' + per.nombre + ' · Confidencial');
@@ -1141,10 +1334,12 @@
       M.calidad = calidad(D);
       try { var u = window.FSJAuth && window.FSJAuth.usuario(); M.quien = u ? u.nombre : ''; } catch (e) {}
       estado.textContent = OPC.web ? 'Leyendo el contador del sitio…' : 'Armando el PDF…';
-      return Promise.all([OPC.web ? leerSitio() : null, leerEmblema()]);
+      return Promise.all([OPC.web ? leerSitio(per, OPC.comparar ? anteriorWeb(per) : null) : null, leerEmblema()]);
     }).then(function (r) {
       var web = r[0];
       if (web) {
+        var antWeb = OPC.comparar ? anteriorWeb(per) : null;
+        var mAnt = resumenWeb(web.metAnt);
         var vis = web.visitas || {}, vistos = [];
         if (!vis.error) {
           (vis.productos || []).filter(function (p) { return p.visitas > 0; }).forEach(function (p) {
@@ -1153,7 +1348,10 @@
           });
         }
         M.web = { base: web.base, fotos: web.fotos, visitas: vis, vistos: vistos,
-                  vistosSinVenta: vistos.filter(function (x) { return !x.vendido; }) };
+                  vistosSinVenta: vistos.filter(function (x) { return !x.vendido; }),
+                  met: web.met, metAnt: web.metAnt, antWeb: antWeb, m: resumenWeb(web.met),
+                  /* Solo se compara si el contador ya contaba el primer día del período anterior. */
+                  ma: mAnt && mAnt.inicio && antWeb && mAnt.inicio <= antWeb.desde ? mAnt : null };
       }
       estado.textContent = 'Armando el PDF…';
       return new Promise(function (ok) { setTimeout(ok, 30); }).then(function () { return armar(M, r[1]); });
@@ -1211,7 +1409,7 @@
         '<p class="tb-nota" id="rp-resumen"></p>' +
         '<div class="tb-opciones">' +
           '<label><input type="checkbox" id="rp-comparar"' + (OPC.comparar ? ' checked' : '') + '> Comparar con el período anterior</label>' +
-          '<label><input type="checkbox" id="rp-web"' + (OPC.web ? ' checked' : '') + '> Incluir el sitio web (lee del sitio cuántas fotos y visitas hay)</label>' +
+          '<label><input type="checkbox" id="rp-web"' + (OPC.web ? ' checked' : '') + '> Incluir el sitio web (visitas, búsquedas, cotizaciones y fotos)</label>' +
           '<label><input type="checkbox" id="rp-clientes"' + (OPC.clientes ? ' checked' : '') + '> Poner los nombres de los clientes</label>' +
         '</div>' +
         '<p><button type="button" class="tb-btn pri" id="rp-pdf">Descargar el PDF</button> <span class="tb-nota" id="rp-estado" role="status"></span></p>' +
@@ -1225,7 +1423,8 @@
         '<li><b>Inventario y pedido</b>: valor del inventario, días de inventario, semáforo, pedido sugerido, urgentes y dinero parado.</li>' +
         '<li><b>Clientes</b>: identificados contra VARIOS, recurrentes, nuevos, empresas con NRC, los 15 que más compran.</li>' +
         '<li><b>Vendedores</b>: cuánto vende y cómo vende cada uno.</li>' +
-        '<li><b>Sitio web</b>: catálogo publicado, fotos y lo más visto (y si se vendió).</li>' +
+        '<li><b>Sitio web</b>: visitas, de dónde llegan, celular o computadora, qué buscan y lo que buscan sin encontrar, ' +
+          'cotizaciones por WhatsApp, toques en Llamar y Cómo llegar, fotos y lo más visto (y si se vendió).</li>' +
         '<li><b>Calidad de datos</b> y <b>cómo se calcula cada número</b>.</li>' +
       '</ol>' +
       '<p class="tb-nota">Para que el reporte compare con el período anterior, exportá de FelTec <b>dos semanas</b> (para el semanal) o ' +

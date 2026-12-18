@@ -148,3 +148,54 @@
   for = "/assets/vendor/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# Las letras del sitio (Anton, Barlow, Barlow Condensed): no cambian nunca. Si
+# algún día se cambian, se les pone otro nombre al archivo.
+[[headers]]
+  for = "/assets/fuentes/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Logos de marcas y fotos de la portada: el navegador se los guarda 7 días.
+# OJO: si se reemplaza una de estas fotos con el MISMO nombre, quien ya entró
+# puede seguir viendo la anterior hasta 7 días. Para un cambio inmediato,
+# súbela con otro nombre y cambia el nombre en index.html.
+[[headers]]
+  for = "/assets/marcas/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/assets/fachada.jpg"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/assets/estante.jpg"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/assets/cemento.jpg"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/assets/emblem.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/assets/wordmark.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/assets/logo.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/favicon.ico"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
