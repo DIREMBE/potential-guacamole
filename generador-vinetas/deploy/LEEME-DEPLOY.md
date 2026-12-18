@@ -1677,8 +1677,9 @@ cambian: siguen como antes.
 
 - **Google Search Console**: qué buscan en Google antes de llegar, clics y
   posición. Se crea una propiedad de tipo «Prefijo de URL» con
-  `https://ferreteriasnjose.com/` y se verifica con la etiqueta HTML (una línea
-  que se agrega en la portada).
+  `https://ferreteriasnjose.com/` y se verifica con la etiqueta HTML. **Ya está
+  puesta** en la portada (`google-site-verification` en `index.html`): no la
+  quites, o Google deja de reconocer el sitio como tuyo.
 - **Perfil de Empresa de Google** (la ficha en Google Maps): llamadas, rutas y
   clics al sitio desde Maps.
 
