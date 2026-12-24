@@ -68,7 +68,7 @@ button{font-family:inherit}
 /* ---------- Contenedor general ---------- */
 .wrap{max-width:1280px; margin:0 auto; padding:clamp(16px,3vw,28px) clamp(16px,4vw,40px) 80px}
 .layout{display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:24px; align-items:start}
-@media (max-width:1000px){ .layout{grid-template-columns:1fr} }
+@media (max-width:1000px){ .layout{grid-template-columns:minmax(0,1fr)} }
 
 .card{background:var(--white); border:1px solid var(--slate-200); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm)}
 .card + .card{margin-top:20px}
@@ -116,6 +116,14 @@ button{font-family:inherit}
 .btn-sm{height:34px; padding:7px 12px; font-size:13.5px}
 .btn-row{display:flex; flex-wrap:wrap; gap:10px}
 .btn .ic{font-size:16px; line-height:1}
+
+/* ---------- Barra de imprimir (fija arriba) ---------- */
+.barra-imprimir{position:sticky; top:0; z-index:40; display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+  background:var(--white); border:1px solid var(--slate-200); border-radius:var(--radius-lg); box-shadow:var(--shadow-md);
+  padding:10px 14px; margin-bottom:20px}
+.barra-imprimir .cuenta{margin-right:auto; font-weight:600; font-size:15px; color:var(--slate-700)}
+@media(max-width:620px){ .barra-imprimir{gap:8px; padding:8px 10px} .barra-imprimir .cuenta{width:100%}
+  .barra-imprimir .btn{flex:1 1 auto; padding:8px 8px; font-size:13px} }
 
 /* ---------- Editor de productos (tabla) ---------- */
 .table-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch}
@@ -308,6 +316,14 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
 <div class="wrap">
   <!-- Un solo botón para dejar al cliente al día (sincronia.js) -->
   <div id="sync-estado"></div>
+
+  <!-- Imprimir: arriba y siempre a la vista, aunque la lista sea larga -->
+  <div class="barra-imprimir" id="barra-imprimir">
+    <span class="cuenta" id="barra-cuenta">Hoja vacía</span>
+    <button class="btn btn-primary" id="btn-print"><span class="ic">🖨</span> Imprimir</button>
+    <button class="btn btn-secondary" id="btn-pdf"><span class="ic">⬇</span> Descargar PDF</button>
+    <button class="btn btn-ghost" id="btn-png" title="Una imagen por hoja, a 300 DPI"><span class="ic">🖼</span> Descargar PNG</button>
+  </div>
   <div class="layout">
 
     <!-- ============ COLUMNA IZQUIERDA: datos y configuración ============ -->
@@ -455,26 +471,6 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
           <div class="table-scroll" id="et-lista"></div>
         </div>
       </section>
-
-      <!-- Exportación -->
-      <section class="card">
-        <div class="card-head">
-          <h2>Imprimir y exportar</h2>
-          <span class="hint">Salida vectorial nítida para impresión</span>
-        </div>
-        <div class="card-body">
-          <div class="btn-row">
-            <button class="btn btn-primary" id="btn-print"><span class="ic">🖨</span> Imprimir</button>
-            <button class="btn btn-secondary" id="btn-pdf"><span class="ic">⬇</span> Descargar PDF</button>
-            <button class="btn btn-ghost" id="btn-png"><span class="ic">🖼</span> Descargar PNG (300 DPI)</button>
-          </div>
-          <div class="note">
-            <b>PDF</b> mantiene texto y códigos de barras vectoriales (máxima nitidez).
-            <b>Imprimir</b> usa la hoja de abajo a tamaño real — en el diálogo elige “Guardar como PDF” o tu impresora.
-            <b>PNG</b> genera una imagen por hoja a 300&nbsp;DPI.
-          </div>
-        </div>
-      </section>
     </div>
 
     <!-- ============ COLUMNA DERECHA: vistas previas ============ -->
@@ -499,6 +495,11 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
         <div class="card-body">
           <div class="sheet-scroll">
             <div id="print-root"></div>
+          </div>
+          <div class="note">
+            <b>Imprimir</b> usa esta hoja a tamaño real — en el diálogo elige tu impresora o “Guardar como PDF”.
+            <b>PDF</b> mantiene texto y códigos de barras vectoriales (máxima nitidez).
+            <b>PNG</b> genera una imagen por hoja a 300&nbsp;DPI.
           </div>
         </div>
       </section>
@@ -1165,12 +1166,14 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
     if (!total) {
       root.innerHTML = '<div style="color:#8b8175;font-style:italic;padding:30px">La hoja se mostrará aquí cuando agregues productos.</div>';
       $('sheet-info').textContent = '';
+      $('barra-cuenta').textContent = 'Hoja vacía';
       updateGridInfo(gridInfo(), 0, 0);
       return;
     }
     const { html, gi, nPages } = buildPagesHTML();
     root.innerHTML = html;
     $('sheet-info').textContent = `${nPages} hoja(s) · ${total} viñeta(s)`;
+    $('barra-cuenta').textContent = `${total} viñeta${total === 1 ? '' : 's'} · ${nPages} hoja${nPages === 1 ? '' : 's'}`;
     updateGridInfo(gi, nPages, total);
     updatePrintPageStyle(gi.page);
   }

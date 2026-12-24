@@ -834,7 +834,8 @@ Se abre desde el **panel de empleados → «Escanear viñetas»**, o dentro de
 1. Pulsa **«Probar sonido»** y sube el volumen: el pitido es lo que avisa.
 2. Pasa el lector producto a producto. Cada uno entra solo a la hoja, en el
    orden en que se pasó.
-3. Pulsa **«Terminar y ver la hoja»** e imprime.
+3. Pulsa **«Terminar y ver la hoja»** e imprime. **Imprimir**, **PDF** y **PNG** están
+   en la barra de arriba, que se queda a la vista al bajar.
 
 | Sonido | Qué pasó |
 |---|---|
