@@ -91,6 +91,12 @@ assets/vendor/           Librerías guardadas en el sitio (antes venían de
 
 ## Qué cambió en esta versión
 
+### Diciembre: modo escáner en las viñetas
+
+Al escanear, el producto entra solo a la hoja de viñetas, sin elegirlo en la
+lista. Hay una pantalla nueva, «Escanear viñetas», para pasar productos uno tras
+otro con aviso por sonido. Ver «Modo escáner» más abajo.
+
 ### Diciembre: el sitio más rápido y con contador de visitas
 
 - **Más rápido en el celular.** Las letras se guardan en el sitio (antes se
@@ -816,6 +822,42 @@ aviso al lado del nombre.
 Se comparte entre equipos igual que los precios: si Carlos imprimió la etiqueta
 de un producto, a Diego ya no le aparece pendiente. Solo cuenta lo que viene del
 inventario — un producto escrito a mano no tiene ITEM al que colgarle nada.
+
+---
+
+## Modo escáner: pasar productos como en la caja
+
+Para etiquetar la tienda entera sin volver a la computadora por cada producto.
+Se abre desde el **panel de empleados → «Escanear viñetas»**, o dentro de
+*Viñetas de precio* con el botón **«Modo escáner»**.
+
+1. Pulsa **«Probar sonido»** y sube el volumen: el pitido es lo que avisa.
+2. Pasa el lector producto a producto. Cada uno entra solo a la hoja, en el
+   orden en que se pasó.
+3. Pulsa **«Terminar y ver la hoja»** e imprime.
+
+| Sonido | Qué pasó |
+|---|---|
+| Un pitido | Entró a la hoja |
+| Dos pitidos | Ya estaba: ahora lleva una copia más |
+| Tres pitidos | No tiene precio, o dos productos tienen ese código. No entró |
+| Uno grave y largo | El código no está en el inventario. No entró |
+
+- Lo que no entró queda en **«Por revisar del escáner»**, debajo de la tabla,
+  aunque se recargue la página. Un producto sin precio no entra porque la viñeta
+  saldría en US$0.00.
+- Si el gatillo lee dos veces en menos de un segundo, cuenta una sola.
+- Si arriba dice **«No está escuchando»**, hay que hacer clic en esa pantalla:
+  otra ventana se puso delante y el lector está escribiendo allá.
+- Mientras está abierto, la pantalla no se apaga sola y nada de lo que mande el
+  lector puede caer en la casilla de un precio.
+- Funciona con lectores que mandan Enter, Tab o nada al final, y reconoce el
+  mismo código con o sin el cero de delante (UPC de 12 y EAN de 13).
+- La hoja **no se vacía al imprimir**. Antes de la tanda siguiente, pulsa
+  «Vaciar la hoja y empezar otra».
+
+En las casillas normales de la página también entra solo: al escanear en el
+buscador ya no hay que elegir el producto en la lista.
 
 ---
 

@@ -155,6 +155,46 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23f06030' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14'/%3E%3C/svg%3E") no-repeat 10px center;}
 .scan-input:focus{outline:none; border-color:var(--orange-500); box-shadow:0 0 0 3px rgba(240,96,48,.18)}
 
+/* ---------- Modo escáner (pasar productos como en el súper) ---------- */
+.esc{position:fixed; inset:0; z-index:90; background:var(--slate-50); display:flex; flex-direction:column; overflow:auto}
+.esc[hidden]{display:none}
+.esc-top{display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:var(--slate-900); color:#fff; padding:12px clamp(14px,3vw,32px); border-bottom:3px solid var(--orange-500)}
+.esc-top h2{font-size:24px}
+.esc-oye{font-size:14px; font-weight:600; padding:5px 12px; border-radius:999px; background:var(--success); color:#fff}
+.esc-oye.no{background:var(--danger)}
+.esc-top .sep{margin-left:auto}
+.esc-cuerpo{flex:1; display:grid; grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr); gap:20px; padding:20px clamp(14px,3vw,32px); align-items:start}
+.esc-ultimo{background:#fff; border:1px solid var(--slate-200); border-left:12px solid var(--slate-300); border-radius:var(--radius-lg); padding:26px 28px; min-height:300px; display:flex; flex-direction:column; justify-content:center; gap:12px}
+.esc-ultimo.ok{border-left-color:var(--success); background:var(--success-bg)}
+.esc-ultimo.ojo{border-left-color:var(--warning); background:#fdf4e2}
+.esc-ultimo.mal{border-left-color:var(--danger); background:var(--danger-bg)}
+.esc-estado{font-family:var(--font-display); font-weight:700; text-transform:uppercase; letter-spacing:.03em; font-size:clamp(22px,2.6vw,34px); line-height:1.1}
+.esc-ultimo.ok .esc-estado{color:var(--success)} .esc-ultimo.ojo .esc-estado{color:#8a5d00} .esc-ultimo.mal .esc-estado{color:var(--danger)}
+.esc-nombre{font-family:var(--font-display); font-weight:700; font-size:clamp(30px,4.4vw,60px); line-height:1.05; overflow-wrap:anywhere}
+.esc-precio{font-family:var(--font-display); font-weight:800; font-size:clamp(40px,6vw,84px); line-height:1}
+.esc-det{font-size:16px; color:var(--slate-600)}
+.esc-campo{display:flex; gap:10px; flex-wrap:wrap; margin-top:14px}
+.esc-campo .scan-input{height:48px; font-size:18px}
+.esc-cuentas{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px}
+.esc-cuentas div{background:#fff; border:1px solid var(--slate-200); border-radius:var(--radius-md); padding:10px 12px; font-size:13px; color:var(--slate-600)}
+.esc-cuentas b{display:block; font-family:var(--font-display); font-size:34px; line-height:1; color:var(--slate-900)}
+.esc-lista{list-style:none; margin:0; padding:0; background:#fff; border:1px solid var(--slate-200); border-radius:var(--radius-md); overflow:hidden}
+.esc-lista li{display:flex; gap:10px; justify-content:space-between; padding:9px 12px; border-bottom:1px solid var(--slate-100); font-size:14.5px; border-left:5px solid var(--success)}
+.esc-lista li:last-child{border-bottom:none}
+.esc-lista li.ojo{border-left-color:var(--warning)} .esc-lista li.mal{border-left-color:var(--danger)}
+.esc-lista li span:first-child{min-width:0; overflow-wrap:anywhere}
+.esc-lista li span:last-child{white-space:nowrap; font-family:var(--font-mono); font-size:13px; color:var(--slate-600)}
+.esc-lista li.vacia{border-left-color:transparent; color:var(--slate-500)}
+@media(max-width:820px){ .esc-cuerpo{grid-template-columns:minmax(0,1fr); padding-top:14px} .esc-ultimo{min-height:200px; padding:18px} }
+#pendientes{margin-top:18px; border:1px solid var(--warning); border-radius:var(--radius-md); background:#fffaf0; padding:14px 16px}
+#pendientes h3{font-size:17px; margin-bottom:4px}
+#pendientes table{width:100%; border-collapse:collapse; margin-top:8px; font-size:14px}
+#pendientes td{padding:8px 6px; border-top:1px solid var(--slate-200); vertical-align:middle}
+#pendientes td:last-child{text-align:right}
+@media(max-width:620px){ #pendientes td{display:block; border-top:none; padding:3px 0; text-align:left !important} #pendientes td:first-child{border-top:1px solid var(--slate-200); padding-top:10px} #pendientes .btn{margin:2px 6px 2px 0} }
+#pendientes .btn{margin:2px 0 2px 6px; height:auto; min-height:34px; white-space:normal; text-align:left}
+#pendientes .mono{font-family:var(--font-mono); font-size:13px; white-space:nowrap; padding-right:12px}
+
 /* ---------- Buscador de catálogo ---------- */
 .catalog-search{position:relative; margin-bottom:14px}
 .catalog-search input{
@@ -220,7 +260,7 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
 
 @media print{
   html, body{margin:0; background:#fff}
-  .brand-bar, .wrap, .toast, .no-print{display:none !important}
+  .brand-bar, .wrap, .toast, .esc, .no-print{display:none !important}
   #print-mount{display:block !important}
   #print-mount .hoja{
     box-shadow:none; max-width:none; margin:0; width:100%; overflow:hidden;
@@ -350,6 +390,7 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
             </div>
             <input id="scan-input" class="scan-input" type="text" autocomplete="off"
                    placeholder="Escanear / escribir código de barras…" aria-label="Escanear código de barras">
+            <button class="btn btn-secondary" id="btn-escaner" type="button">Modo escáner</button>
           </div>
 
           <div class="table-scroll">
@@ -375,6 +416,9 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
             <button class="btn btn-ghost btn-sm" id="btn-demo">Cargar ejemplo</button>
             <button class="btn btn-danger-ghost btn-sm" id="btn-clear" style="margin-left:auto">Limpiar todo</button>
           </div>
+
+          <!-- Lo que el modo escáner no pudo poner en la hoja -->
+          <div id="pendientes" hidden></div>
         </div>
       </section>
 
@@ -492,6 +536,35 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
 
 <!-- Estilo de página de impresión (tamaño @page) — lo actualiza app.js -->
 <style id="print-page-style"></style>
+
+<!-- Modo escáner: se pasa el lector producto a producto y cada uno entra
+     solo a la hoja. Mientras está abierto, todo lo que manda el lector cae
+     aquí: nunca en la casilla de un precio. -->
+<div class="esc" id="escaner" role="dialog" aria-modal="true" aria-labelledby="esc-titulo" hidden>
+  <div class="esc-top">
+    <h2 id="esc-titulo">Modo escáner</h2>
+    <span class="esc-oye" id="esc-oye" role="status">Listo para escanear</span>
+    <button class="btn btn-ghost btn-sm sep" id="esc-sonido" type="button">Probar sonido</button>
+    <button class="btn btn-primary" id="esc-fin" type="button">Terminar y ver la hoja</button>
+  </div>
+  <div class="esc-cuerpo">
+    <div>
+      <div class="esc-ultimo" id="esc-ultimo" aria-live="assertive"></div>
+      <div class="esc-campo">
+        <input id="esc-input" class="scan-input" type="text" autocomplete="off" spellcheck="false"
+               placeholder="Pasa el lector, o escribe el código y Enter" aria-label="Código de barras">
+        <button class="btn btn-ghost" id="esc-deshacer" type="button" style="height:48px" disabled>Deshacer el último</button>
+      </div>
+    </div>
+    <div>
+      <div class="esc-cuentas" id="esc-cuentas"></div>
+      <ul class="esc-lista" id="esc-lista"></ul>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn btn-danger-ghost btn-sm" id="esc-nueva" type="button">Vaciar la hoja y empezar otra</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Librerías guardadas en el sitio (antes venían de jsDelivr: si ese
      servidor fallaba, no salían ni los códigos de barra ni el PDF). -->
@@ -1324,7 +1397,7 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
        cierta. Se vuelve a dibujar cuando llega algo. */
     if (Inventario.onCambio) Inventario.onCambio((t) => {
       if (t === 'sincronizado' || t === 'precio' || t === 'promo' ||
-          t === 'import' || t === 'etiqueta') { renderEtiquetas(); renderEditor(); }
+          t === 'import' || t === 'etiqueta') { renderEtiquetas(); renderEditor(); renderPendientes(); }
     });
   }
 
@@ -1421,7 +1494,21 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
       const b = e.target.closest('button[data-i]');
       if (b) { e.preventDefault(); pick(current[+b.dataset.i]); }
     });
+    /* Escanear con el cursor aquí también vale: si el código es de un
+       producto, entra solo, sin tener que elegirlo en la lista. */
+    const lector = escucharLector(input, (code, info) => {
+      const r = resolverCodigo(code);
+      if (r.tipo === 'repetido') {
+        toast('Ese código lo tienen ' + r.candidatos.length + ' productos: elige cuál en la lista.', true);
+        return false;
+      }
+      if (r.prod || (info.lector && info.enter)) {
+        input.value = ''; close(); registrarEscaneo(code); return true;
+      }
+      return false;                         // es texto normal: sigue la búsqueda
+    }, () => active < 0);
     input.addEventListener('keydown', (e) => {
+      if (lector.tecla(e)) return;
       const btns = [...results.querySelectorAll('button[data-i]')];
       if (!btns.length) return;
       if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, btns.length - 1); }
@@ -1433,20 +1520,380 @@ table.productos input.err{border-color:var(--danger); background:var(--danger-bg
     document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) close(); });
   }
 
-  // Escáner de código de barras: los lectores envían el código + Enter.
+  /* ================= LECTOR DE CÓDIGO DE BARRAS ==========================
+     El lector es un teclado muy rápido: escribe el código y casi siempre
+     manda Enter (o Tab). Los que no mandan nada se reconocen por la
+     velocidad: nadie teclea un código entero a menos de 60 ms por letra.  */
+  let lectorMandaEnter = false;      // ya se vio que este lector manda Enter
+
+  /* procesar(codigo, {enter, lector}) devuelve true si se hizo cargo. */
+  function escucharLector(inp, procesar, puede) {
+    let primera = 0, ultima = 0, reloj = null;
+    const rapido = () => {
+      const n = inp.value.length;
+      return n >= 4 && (ultima - primera) / (n - 1) < 60;
+    };
+    inp.addEventListener('input', () => {
+      const t = performance.now();
+      if (inp.value.length <= 1 || !primera) primera = t;
+      ultima = t;
+      clearTimeout(reloj);
+      if (!inp.value) { primera = 0; return; }
+      if (lectorMandaEnter) return;
+      reloj = setTimeout(() => {
+        if (!inp.value.trim() || !rapido()) return;
+        if (procesar(inp.value.trim(), { enter: false, lector: true })) primera = 0;
+      }, 300);
+    });
+    return {
+      tecla(e) {
+        if (e.key !== 'Enter' && e.key !== 'Tab') return false;
+        const code = inp.value.trim(), deLector = rapido();
+        if (e.key === 'Tab' && !(code && deLector)) return false;   // Tab de una persona
+        if (!code || (puede && !puede())) return false;
+        clearTimeout(reloj);
+        if (deLector) lectorMandaEnter = true;
+        if (!procesar(code, { enter: true, lector: deLector })) return false;
+        e.preventDefault(); primera = 0;
+        return true;
+      },
+    };
+  }
+
+  /* De quién es un código. Además del código tal cual, prueba lo que cambia
+     de un lector a otro: el cero de delante (UPC de 12 ↔ EAN de 13) y el
+     guion, que con el teclado en español sale como apóstrofo.             */
+  function resolverCodigo(code) {
+    const c = String(code == null ? '' : code).trim();
+    if (!c || !window.Inventario || !Inventario.disponible()) return { tipo: 'nada', codigo: c };
+    const formas = [c];
+    if (/^\d+$/.test(c)) {
+      if (c.length === 12) formas.push('0' + c);
+      if (c[0] === '0') {
+        formas.push(c.slice(1));
+        const sin = c.replace(/^0+/, '');
+        if (sin.length >= 6) formas.push(sin);
+      }
+    } else formas.push(c.replace(/['´`?_]/g, '-').toUpperCase());
+    for (let i = 0; i < formas.length; i++) {
+      const prod = Inventario.porCodigo(formas[i]);
+      // Una forma cambiada solo vale si es el código del producto, no su ITEM
+      if (!prod || (i > 0 && String(prod.codigo || '').trim() !== formas[i])) continue;
+      const deEse = Inventario.todos().filter((p) => p === prod ||
+        String(p.codigo || '').trim() === formas[i] || (String(p.item) === formas[i] && !p.codigo));
+      if (deEse.length > 1) return { tipo: 'repetido', codigo: c, prod, candidatos: deEse };
+      return { tipo: num(prod.precio) > 0 ? 'ok' : 'precio', codigo: c, prod };
+    }
+    return { tipo: 'nada', codigo: c };
+  }
+
+  /* Pone el producto en la hoja; si ya estaba, le suma una copia. */
+  function ponerEnHoja(prod, sinDibujar) {
+    const item = String(prod.item);
+    const enOferta = !!(Inventario.enOferta && Inventario.enOferta(prod));
+    const antes = enOferta ? String(prod.promoAntes) : '';
+    const fila = state.products.filter((p) => String(p.item || '') === item).pop();
+    let copias = 1;
+    if (fila) {
+      copias = clamp((parseInt(fila.copias, 10) || 1) + 1, 1, 500);
+      fila.copias = copias;
+      /* La fila podía ser de otro día: que no salga con el precio viejo. */
+      if (num(prod.precio) > 0 && Math.abs(num(fila.precio) - num(prod.precio)) > 0.0001) {
+        fila.precio = String(prod.precio); fila.precioOriginal = antes;
+      }
+    } else {
+      state.products.push(newProduct({
+        nombre: prod.nombre, item, codigo: Inventario.codigoEfectivo(prod),
+        precio: prod.precio != null ? String(prod.precio) : '', precioOriginal: antes,
+      }));
+    }
+    save();
+    if (!sinDibujar) { renderEditor(); renderAll(); }
+    return copias;
+  }
+
+  /* Lo escaneado con el cursor en la página (sin abrir el modo escáner). */
+  function registrarEscaneo(code) {
+    if (!window.Inventario || !Inventario.disponible()) { toast('Carga el inventario primero.', true); return; }
+    const r = resolverCodigo(code);
+    if (!r.prod) {
+      pitar('mal');
+      toast('El código ' + r.codigo + ' no está en el inventario. Búscalo por nombre y asígnalo.', true);
+      return;
+    }
+    const copias = ponerEnHoja(r.prod);
+    renderInvStats();
+    if (r.tipo === 'repetido') {
+      pitar('ojo');
+      toast('Agregado ' + r.prod.nombre + ', pero ese código también lo tiene otro producto: revisa que sea ese.', true);
+    } else if (r.tipo === 'precio') {
+      pitar('ojo'); toast(r.prod.nombre + ' no tiene precio: escríbelo en su fila antes de imprimir.', true);
+    } else {
+      pitar(copias > 1 ? 'otra' : 'ok');
+      toast(copias > 1 ? r.prod.nombre + ': ahora ' + copias + ' copias.' : 'Encontrado: ' + r.prod.nombre);
+    }
+  }
+
   function setupScan() {
     const inp = $('scan-input'); if (!inp) return;
-    inp.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      const code = inp.value.trim();
-      inp.value = '';
-      if (!code) return;
-      if (!window.Inventario || !Inventario.disponible()) { toast('Carga el inventario primero.', true); return; }
-      const prod = Inventario.porCodigo(code);
-      if (prod) { pickInventoryProduct(prod); toast('Encontrado: ' + prod.nombre); }
-      else toast('Código no está en inventario. Búscalo por nombre y asígnalo.', true);
+    const lector = escucharLector(inp, (code) => { inp.value = ''; registrarEscaneo(code); return true; });
+    inp.addEventListener('keydown', (e) => { if (!lector.tecla(e) && e.key === 'Enter') e.preventDefault(); });
+    /* Si el cursor no está en ninguna casilla, lo que mande el lector va a la
+       del código en vez de perderse. */
+    document.addEventListener('keydown', (e) => {
+      if (ESC.abierto || e.ctrlKey || e.altKey || e.metaKey || !/^[0-9A-Za-z]$/.test(e.key)) return;
+      if (document.documentElement.classList.contains('fsj-bloqueado')) return;
+      const a = document.activeElement;
+      if (!a || a === document.body || a.tagName === 'BUTTON' || a.tagName === 'A') inp.focus({ preventScroll: true });
     });
+    setupEscaner();
+    renderPendientes();
+  }
+
+  /* ------------------------------ Sonidos --------------------------------
+     Para saber qué pasó sin mirar la pantalla: un pitido = entró; dos = ya
+     estaba y lleva otra copia; tres medios = hay que revisarlo; uno grave y
+     largo = no está en el inventario.                                       */
+  let audio = null;
+  function pitar(tipo) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audio = audio || new AC();
+      if (audio.state === 'suspended') audio.resume();
+      const notas = { ok: [[1350, 0, .11]], otra: [[1350, 0, .08], [1350, .13, .08]],
+        ojo: [[640, 0, .13], [640, .19, .13], [640, .38, .13]], mal: [[190, 0, .65]] }[tipo] || [];
+      const t0 = audio.currentTime + .01;
+      notas.forEach(([hz, en, dura]) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'square'; o.frequency.value = hz;
+        g.gain.setValueAtTime(.0001, t0 + en);
+        g.gain.exponentialRampToValueAtTime(.35, t0 + en + .008);
+        g.gain.setValueAtTime(.35, t0 + en + dura - .02);
+        g.gain.exponentialRampToValueAtTime(.0001, t0 + en + dura);
+        o.connect(g); g.connect(audio.destination);
+        o.start(t0 + en); o.stop(t0 + en + dura + .02);
+      });
+    } catch (e) { /* sin sonido */ }
+  }
+
+  /* ---------------------------- Pendientes -------------------------------
+     Lo escaneado que no puede ir a la hoja sin que alguien lo mire: códigos
+     que no están, productos sin precio (saldrían en US$0.00) y códigos que
+     tienen dos productos. Se guarda aparte para no perderlo al recargar.   */
+  const PEND_KEY = 'fsj_vinetas_pendientes_v1';
+  let pend = [];
+  try { pend = JSON.parse(localStorage.getItem(PEND_KEY) || '[]'); if (!Array.isArray(pend)) pend = []; } catch (e) { pend = []; }
+  function guardarPend() { try { localStorage.setItem(PEND_KEY, JSON.stringify(pend)); } catch (e) {} }
+  function anotarPendiente(r, despuesDe) {
+    const ya = pend.find((x) => x.codigo === r.codigo);
+    if (ya) return false;
+    pend.push({ codigo: r.codigo, tipo: r.tipo, items: (r.candidatos || (r.prod ? [r.prod] : [])).map((p) => String(p.item)),
+      despuesDe: despuesDe || '' });
+    guardarPend();
+    return true;
+  }
+
+  function renderPendientes() {
+    const cont = $('pendientes'); if (!cont) return;
+    cont.hidden = !pend.length;
+    if (!pend.length) { cont.innerHTML = ''; return; }
+    cont.innerHTML = '<h3>Por revisar del escáner: ' + pend.length + '</h3>' +
+      '<p class="inv-stats" style="margin:0">Estos <b>no están en la hoja</b>.</p><table><tbody>' +
+      pend.map((x, i) => {
+        const prods = x.items.map((it) => Inventario.porItem(it)).filter(Boolean);
+        let que, botones = '';
+        if (x.tipo === 'nada') {
+          que = '<b>No está en el inventario.</b> ' +
+            (x.despuesDe ? 'Lo pasaste después de «' + esc(x.despuesDe) + '». ' : '') +
+            'Búscalo arriba por nombre y pega este código en su casilla «Código».';
+          botones = '<button class="btn btn-ghost btn-sm" type="button" data-copiar="' + i + '">Copiar código</button>';
+        } else if (x.tipo === 'precio') {
+          const p = prods[0];
+          que = p ? '<b>' + esc(p.nombre) + '</b> — ' + (num(p.precio) > 0 ? 'ya tiene precio: ' + money(num(p.precio)) : 'no tiene precio.') : 'Ya no está en el inventario.';
+          if (p) botones = '<button class="btn btn-primary btn-sm" type="button" data-poner="' + i + '" data-item="' + esc(p.item) + '">' +
+            (num(p.precio) > 0 ? 'Agregar a la hoja' : 'Agregar y ponerle precio') + '</button>';
+        } else {
+          que = '<b>Varios productos tienen este código.</b> Elige cuál es:';
+          botones = prods.map((p) => '<button class="btn btn-primary btn-sm" type="button" data-poner="' + i + '" data-item="' + esc(p.item) + '">' +
+            esc(p.nombre) + ' · ' + (num(p.precio) > 0 ? money(num(p.precio)) : 'sin precio') + '</button>').join('');
+        }
+        return '<tr><td class="mono">' + esc(x.codigo) + '</td><td>' + que + '</td><td>' + botones +
+          '<button class="btn btn-ghost btn-sm" type="button" data-quitar="' + i + '">Quitar</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  function clicPendientes(e) {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.copiar != null) {
+      const cod = pend[+d.copiar].codigo;
+      const bien = () => toast('Código copiado: ' + cod);
+      if (navigator.clipboard) navigator.clipboard.writeText(cod).then(bien, () => toast('No se pudo copiar. El código es ' + cod, true));
+      else toast('El código es ' + cod);
+      return;
+    }
+    if (d.quitar != null) pend.splice(+d.quitar, 1);
+    else if (d.poner != null) {
+      const prod = Inventario.porItem(d.item); if (!prod) return;
+      ponerEnHoja(prod); pend.splice(+d.poner, 1);
+      const fila = state.products.filter((p) => String(p.item) === String(prod.item)).pop();
+      const casilla = fila && document.querySelector('tr[data-id="' + fila.id + '"] input[data-k="precio"]');
+      if (casilla && !(num(prod.precio) > 0)) { casilla.focus(); toast('Escribe el precio de ' + prod.nombre + '.'); }
+      else toast('Agregado: ' + prod.nombre);
+    } else return;
+    guardarPend(); renderPendientes();
+  }
+
+  /* --------------------------- Modo escáner ------------------------------ */
+  const ESC = { abierto: false, recientes: [], ultimoCodigo: '', ultimaVez: 0, candado: null };
+
+  function vinetasEnHoja() {
+    return state.products.reduce((n, p) => n + clamp(parseInt(p.copias, 10) || 1, 1, 500), 0);
+  }
+
+  function dibujarEscaner(u) {
+    const caja = $('esc-ultimo');
+    if (u) {
+      caja.className = 'esc-ultimo ' + u.clase;
+      caja.innerHTML = '<div class="esc-estado">' + esc(u.estado) + '</div>' +
+        (u.nombre ? '<div class="esc-nombre">' + esc(u.nombre) + '</div>' : '') +
+        (u.precio ? '<div class="esc-precio">' + esc(u.precio) + '</div>' : '') +
+        '<div class="esc-det">' + esc(u.detalle) + '</div>';
+    }
+    const n = vinetasEnHoja();
+    $('esc-cuentas').innerHTML =
+      '<div><b>' + n.toLocaleString('es-SV') + '</b>viñetas en la hoja</div>' +
+      '<div><b>' + (n ? Math.ceil(n / gridInfo().perPage) : 0) + '</b>hojas de papel</div>' +
+      '<div><b>' + pend.length + '</b>por revisar</div>';
+    $('esc-lista').innerHTML = ESC.recientes.length
+      ? ESC.recientes.slice(-9).reverse().map((x) => '<li class="' + x.clase + '"><span>' + esc(x.nombre) + '</span><span>' + esc(x.nota) + '</span></li>').join('')
+      : '<li class="vacia"><span>Aquí se ve lo último que pasaste.</span><span></span></li>';
+    $('esc-deshacer').disabled = !ESC.recientes.length;
+    $('esc-nueva').hidden = !state.products.length;
+  }
+
+  function escanear(code) {
+    const c = String(code).trim();
+    if (!c) return;
+    if (!window.Inventario || !Inventario.disponible()) {
+      pitar('mal');
+      dibujarEscaner({ clase: 'mal', estado: 'El inventario no ha cargado', detalle: 'Espera unos segundos y vuelve a pasar el producto.' });
+      return;
+    }
+    /* El gatillo a veces lee dos veces seguidas: eso no es otra copia. */
+    const t = Date.now();
+    if (c === ESC.ultimoCodigo && t - ESC.ultimaVez < 1000) { ESC.ultimaVez = t; return; }
+    ESC.ultimoCodigo = c; ESC.ultimaVez = t;
+
+    const r = resolverCodigo(c);
+    if (r.tipo === 'ok') {
+      const copias = ponerEnHoja(r.prod, true);
+      const item = String(r.prod.item);
+      ESC.recientes.push({ clase: 'ok', nombre: r.prod.nombre, nota: copias > 1 ? copias + ' copias' : money(num(r.prod.precio)), item });
+      pitar(copias > 1 ? 'otra' : 'ok');
+      dibujarEscaner({ clase: 'ok', estado: copias > 1 ? 'Ya estaba: ahora ' + copias + ' copias' : 'Agregado', nombre: r.prod.nombre,
+        precio: money(num(r.prod.precio)), detalle: 'ITEM ' + item + ' · código ' + c });
+      return;
+    }
+    const antes = ESC.recientes.filter((x) => x.item).pop();
+    const nuevo = anotarPendiente(r, antes ? antes.nombre : '');
+    const nota = nuevo ? 'por revisar' : 'ya anotado';
+    if (r.tipo === 'nada') {
+      ESC.recientes.push({ clase: 'mal', nombre: c, nota, pend: nuevo ? c : null });
+      pitar('mal');
+      dibujarEscaner({ clase: 'mal', estado: 'No está en el inventario', nombre: c, detalle: 'Quedó anotado para revisarlo al terminar. Sigue con el próximo.' });
+    } else {
+      const falta = r.tipo === 'precio';
+      ESC.recientes.push({ clase: 'ojo', nombre: falta ? r.prod.nombre : 'Código repetido: ' + c, nota, pend: nuevo ? c : null });
+      pitar('ojo');
+      dibujarEscaner({ clase: 'ojo', estado: falta ? 'No tiene precio' : 'Código repetido en ' + r.candidatos.length + ' productos',
+        nombre: falta ? r.prod.nombre : r.candidatos.map((p) => p.nombre).join(' / '),
+        detalle: (falta ? 'No entró a la hoja para que no salga en US$0.00.' : 'No entró a la hoja: al terminar eliges cuál es.') + ' Sigue con el próximo.' });
+    }
+  }
+
+  function deshacerEscaneo() {
+    const x = ESC.recientes.pop(); if (!x) return;
+    if (x.item) {
+      const fila = state.products.filter((p) => String(p.item || '') === x.item).pop();
+      if (fila) {
+        const n = parseInt(fila.copias, 10) || 1;
+        if (n > 1) fila.copias = n - 1;
+        else state.products = state.products.filter((p) => p !== fila);
+        save();
+      }
+    } else if (x.pend) { pend = pend.filter((p) => p.codigo !== x.pend); guardarPend(); }
+    ESC.ultimoCodigo = '';
+    dibujarEscaner({ clase: '', estado: 'Deshecho', nombre: x.nombre, detalle: 'Ya puedes pasar el siguiente.' });
+  }
+
+  function oyeEscaner(si) {
+    const el = $('esc-oye');
+    el.classList.toggle('no', !si);
+    el.textContent = si ? 'Listo para escanear' : 'No está escuchando: haz clic en esta pantalla';
+  }
+  /* Que la computadora no se apague mientras se anda por la tienda. */
+  async function pantallaEncendida() {
+    try { if (navigator.wakeLock && document.visibilityState === 'visible') ESC.candado = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+
+  function abrirEscaner() {
+    if (ESC.abierto) return;
+    ESC.abierto = true; ESC.recientes = []; ESC.ultimoCodigo = '';
+    $('escaner').hidden = false;
+    document.body.style.overflow = 'hidden';
+    const inp = $('esc-input'); inp.value = '';
+    // En un teléfono con lector Bluetooth, que el teclado no tape la pantalla
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches) inp.inputMode = 'none';
+    const n = vinetasEnHoja();
+    dibujarEscaner({ clase: '', estado: 'Pasa el primer producto', nombre: '',
+      detalle: 'Un pitido: entró. Dos: ya estaba y lleva otra copia. Tres: hay que revisarlo. Uno grave y largo: no está en el inventario.' +
+        (n ? ' La hoja ya tenía ' + n + ' viñeta(s): lo que pases se suma a esas.' : '') });
+    inp.focus(); oyeEscaner(document.hasFocus()); pantallaEncendida();
+  }
+  function cerrarEscaner() {
+    ESC.abierto = false;
+    $('escaner').hidden = true;
+    document.body.style.overflow = '';
+    if (location.hash === '#escaner') history.replaceState(null, '', location.pathname + location.search);
+    if (ESC.candado) { ESC.candado.release().catch(() => {}); ESC.candado = null; }
+    renderEditor(); renderAll(); renderInvStats(); renderPendientes();
+    const t = $(pend.length ? 'pendientes' : 'tbody-productos');
+    if (t) t.scrollIntoView({ block: 'center' });
+  }
+
+  function setupEscaner() {
+    const caja = $('escaner'), inp = $('esc-input');
+    const lector = escucharLector(inp, (code) => { inp.value = ''; escanear(code); return true; });
+    $('btn-escaner').addEventListener('click', abrirEscaner);
+    $('esc-fin').addEventListener('click', cerrarEscaner);
+    $('esc-sonido').addEventListener('click', () => { pitar('ok'); inp.focus(); });
+    $('esc-deshacer').addEventListener('click', () => { deshacerEscaneo(); inp.focus(); });
+    $('esc-nueva').addEventListener('click', () => {
+      clearAll();
+      if (!state.products.length) { ESC.recientes = []; dibujarEscaner({ clase: '', estado: 'Hoja vacía', nombre: '', detalle: 'Pasa el primer producto.' }); }
+      inp.focus();
+    });
+    $('pendientes').addEventListener('click', clicPendientes);
+    /* Todo lo que se teclee va a la casilla, aunque el cursor esté en un botón. */
+    document.addEventListener('keydown', (e) => {
+      if (!ESC.abierto) return;
+      if (e.key === 'Escape') { e.preventDefault(); cerrarEscaner(); return; }
+      if (document.activeElement !== inp && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.altKey && !e.metaKey) inp.focus();
+      if (document.activeElement === inp && !lector.tecla(e) && (e.key === 'Enter' || e.key === 'Tab')) e.preventDefault();
+    }, true);
+    caja.addEventListener('click', (e) => { if (!e.target.closest('button')) inp.focus(); });
+    window.addEventListener('blur', () => { if (ESC.abierto) oyeEscaner(false); });
+    window.addEventListener('focus', () => { if (ESC.abierto) { inp.focus(); oyeEscaner(true); } });
+    document.addEventListener('visibilitychange', () => { if (ESC.abierto) pantallaEncendida(); });
+    /* Entrada directa desde el panel de empleados: vinetas-precios.html#escaner */
+    if (location.hash === '#escaner') {
+      const espera = setInterval(() => {
+        if (document.documentElement.classList.contains('fsj-bloqueado')) return;   // falta poner la clave
+        clearInterval(espera); abrirEscaner();
+      }, 200);
+    }
   }
 
   /* ======================================================================
